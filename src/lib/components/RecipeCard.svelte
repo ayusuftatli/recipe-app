@@ -9,19 +9,13 @@
 		href: string;
 		title: string;
 		tags: string[];
-		/** Thumbnail URL. Without one the card uses an illustration on desktop and an initial on mobile. */
+		/** Thumbnail URL. Without one the card uses a pantry illustration. */
 		photo?: string;
 	} = $props();
-
-	const initial = $derived(([...title.trim()][0] ?? '?').toUpperCase());
 </script>
 
 <a {href} class="recipe-card">
-	{#if photo}
-		<img src={photo} alt="" loading="lazy" width="400" height="400" />
-	{:else}
-		<div class="letter" style:--image={`url(${pantryImage(title)})`} aria-hidden="true">{initial}</div>
-	{/if}
+	<img src={photo || pantryImage(title)} alt="" loading="lazy" width="400" height="300" />
 	<div class="meta">
 		<div class="title">{title}</div>
 		{#if tags.length}
@@ -35,78 +29,43 @@
 		display: flex;
 		flex-direction: column;
 		height: 100%;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 14px;
-		overflow: hidden;
 		text-decoration: none;
 		color: var(--text);
 	}
-	img,
-	.letter {
+	img {
 		display: block;
 		width: 100%;
 		height: auto;
-		aspect-ratio: 1;
+		aspect-ratio: 4 / 3;
 		object-fit: cover;
+		border-radius: 10px;
 	}
-	.letter {
-		display: grid;
-		place-items: center;
-		background: var(--accent-soft);
-		color: var(--accent);
-		font-size: 4rem;
-		font-weight: 700;
-		line-height: 1;
-	}
-	.meta {
-		min-width: 0;
-		padding: 10px 12px 12px;
-	}
+	.meta { min-width: 0; padding: 10px 0 0; }
 	.title {
-		font-weight: 600;
-		line-height: 1.3;
+		font: normal clamp(19px, 1.55vw, 26px)/1.16 Georgia, serif;
+		letter-spacing: -.025em;
 		overflow-wrap: anywhere;
 	}
+	.recipe-card:hover .title { color: var(--terra, var(--accent)); }
 	.tags {
-		margin-top: 2px;
-		font-size: 0.8rem;
+		margin-top: 5px;
+		font-size: .9rem;
 		color: var(--muted);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-
-	@media (min-width: 1024px) {
-		.letter {
-			background: var(--image) center / cover;
-			color: transparent;
-		}
-
-		:global(.pantry ~ main) .recipe-card {
-			border: none;
-			background: transparent;
-			border-radius: 0;
-		}
-		:global(.pantry ~ main) .recipe-card:hover .title { color: var(--terra); }
-		:global(.pantry ~ main) :is(img, .letter) {
-			aspect-ratio: 4 / 3;
-			border-radius: 10px;
-		}
-		:global(.pantry ~ main) .meta { padding: 11px 0 0; }
-		:global(.pantry ~ main) .title {
-			font: normal clamp(19px, 1.55vw, 26px)/1.16 Georgia, serif;
-			letter-spacing: -.025em;
-		}
-		:global(.pantry ~ main) .tags { margin-top: 5px; font-size: .9rem; }
-		:global(.grid.list) .recipe-card {
-			flex-direction: row;
-			align-items: center;
-			border-bottom: 1px solid var(--border);
-			gap: 20px;
-			padding: 14px 0;
-		}
-		:global(.grid.list) :is(img, .letter) { width: 96px; flex: none; }
-		:global(.grid.list) .meta { padding: 0; }
+	:global(.grid.list) .recipe-card {
+		flex-direction: row;
+		align-items: center;
+		border-bottom: 1px solid var(--border);
+		gap: 20px;
+		padding: 14px 0;
+	}
+	:global(.grid.list) img { width: 96px; flex: none; }
+	:global(.grid.list) .meta { padding: 0; }
+	@media (width < 1024px) {
+		.tags { font-size: .82rem; }
+		:global(.grid.list) .recipe-card { gap: 14px; padding: 12px 0; }
 	}
 </style>

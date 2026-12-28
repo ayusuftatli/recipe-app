@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { navigating, page } from '$app/state';
+	import { collectionHref } from '$lib/collection';
 	import Icon from '$lib/components/Icon.svelte';
 	import TabBar from '$lib/components/TabBar.svelte';
 	import { syncOffline } from '$lib/offline';
@@ -19,7 +20,9 @@
 		{ route: '/plan', href: '/plan', label: 'Plan', icon: 'calendar' },
 		{ route: '/groceries', href: '/groceries', label: 'Groceries', icon: 'cart' }
 	] as const;
+	const addRecipe = { href: '/recipes/new', label: 'Add recipe', icon: 'plus' } as const;
 	const chapters = $derived((path === '/' ? page.data.tags ?? [] : []) as string[]);
+	const split = $derived(page.route.id === '/recipes/[id]' && !page.error && !!page.data.collection);
 	const tabbed = $derived(!page.error && TABS.some((t) => t.route === page.route.id));
 	let online = $state(true);
 
@@ -28,9 +31,13 @@
 	const sub = $derived.by((): { back: string; backLabel: string; label: string } | null => {
 		switch (page.route.id) {
 			case '/recipes/new':
-				return { back: '/', backLabel: 'Back to recipes', label: 'New recipe' };
+				return {
+					back: TABS.find((tab) => tab.href === cameFrom)?.href ?? '/',
+					backLabel: 'Back',
+					label: 'New recipe'
+				};
 			case '/recipes/[id]':
-				return { back: '/', backLabel: 'Back to recipes', label: '' };
+				return { back: split ? collectionHref(page.data.collection) : '/', backLabel: 'Back to recipes', label: '' };
 			case '/recipes/[id]/edit':
 				return { back: recipeHref, backLabel: 'Back to the recipe', label: 'Edit recipe' };
 			case '/recipes/[id]/history':
@@ -91,11 +98,14 @@
 			<a href="/" class="wordmark"><Icon name="book" size={25} /> Recipe Box</a>
 			<nav aria-label="Main">
 				{#each TABS as tab}
-					{@const active = selectedPath === tab.href || (tab.href === '/' && selectedPath.startsWith('/recipes/'))}
+					{@const active = selectedPath === tab.href || (tab.href === '/' && selectedPath.startsWith('/recipes/') && selectedPath !== addRecipe.href)}
 					<a href={tab.href} aria-current={active ? 'page' : undefined}>
 						<Icon name={tab.icon} /> {tab.route === '/plan' ? 'Meal plan' : tab.label}
 					</a>
 				{/each}
+				<a class="add-recipe" href={addRecipe.href} aria-current={selectedPath === addRecipe.href ? 'page' : undefined}>
+					<Icon name={addRecipe.icon} /> {addRecipe.label}
+				</a>
 			</nav>
 			{#if chapters.length}
 				<nav aria-label="Chapters" class="chapters">
@@ -109,13 +119,16 @@
 			<a class="settings" href="/settings" aria-current={selectedPath === '/settings' ? 'page' : undefined}><Icon name="settings" /> Settings</a>
 		</aside>
 	{/if}
-	<header class:topLevel={!sub && !offlinePage}>
+	<header class:split class:topLevel={!sub && !offlinePage}>
 		{#if sub}
-			<a class="icon-btn" href={sub.back} aria-label={sub.backLabel} onclick={goBack}><Icon name="back" size={24} /></a>
+			<a class="icon-btn" href={sub.back} aria-label={sub.backLabel} onclick={goBack}>
+				<Icon name="back" size={24} />
+				{#if !sub.label}<span class="back-label">Recipes</span>{/if}
+			</a>
 			<span class="where">{sub.label}</span>
 		{:else}
 			<!-- Offline, the views live in the hash of one page: an empty hash is its recipe list. -->
-			<a class="brand" href={offlinePage ? '#' : '/'}>Recipe Box</a>
+			<a class="brand" href={offlinePage ? '#' : '/'}><Icon name="book" size={23} /> Recipe Box</a>
 		{/if}
 		{#if !offlinePage}
 			<nav>
@@ -139,12 +152,15 @@
 	{/if}
 {/if}
 
-<main class:wide={path === '/' || path === '/plan' || page.route.id === '/recipes/[id]'}>
+<main class:split class:wide={path === '/' || path === '/plan' || page.route.id === '/recipes/[id]'}>
 	{@render children()}
 </main>
 
 {#if tabbed}
-	<TabBar tabs={TABS.map((t) => ({ ...t, current: selectedPath === t.route }))} />
+	<TabBar tabs={[
+		...TABS.map((t) => ({ ...t, current: selectedPath === t.route })),
+		{ ...addRecipe, current: selectedPath === addRecipe.href, action: true }
+	]} />
 {/if}
 
 <style>
@@ -196,7 +212,7 @@
 		padding-right: 4px;
 	}
 
-	.pantry { display: none; }
+	.pantry, .back-label { display: none; }
 	@media (min-width: 1024px) {
 		.pantry {
 			display: flex;
@@ -223,6 +239,13 @@
 		}
 		.pantry a:hover { background: #ffffff10; }
 		.pantry a[aria-current] { background: #ffffff21; font-weight: 600; }
+		.pantry .add-recipe {
+			margin-top: 16px;
+			color: #421c10;
+			background: #ffb79b;
+			font-weight: 600;
+		}
+		.pantry .add-recipe:hover, .pantry .add-recipe[aria-current] { background: #ffd1bf; }
 		.pantry .wordmark {
 			font: bold italic clamp(23px, 2vw, 29px) Georgia, serif;
 			letter-spacing: -0.8px;
@@ -233,7 +256,16 @@
 		.chapters .eyebrow { color: #b7d4ca; margin: 0 14px 14px; }
 		.pantry .settings { margin-top: auto; }
 		.topLevel { display: none; }
+		.split .back-label { display: inline; margin-right: 8px; }
 		.pantry + header { padding-inline: var(--gutter); background: var(--bg); }
 		main.wide { max-width: 1580px; padding-inline: var(--gutter); }
+	}
+	@media (width < 1024px) {
+		header { background: #123d39; color: #fff7e6; border-bottom: 0; min-height: 60px; }
+		header .brand, header .icon-btn { color: inherit; }
+		header .brand { display: flex; gap: 10px; align-items: center; font: bold italic 25px Georgia, serif; letter-spacing: -.8px; }
+		header .back-label { display: inline; margin-right: 8px; }
+		header .where { font: 21px Georgia, serif; }
+		header .btn { background: #ffffff14; color: inherit; border-color: #ffffff35; }
 	}
 </style>

@@ -210,53 +210,34 @@
 							<li>
 								<a class="recipe" href="/recipes/{entry.recipe_id}" draggable={desktop.current ? !busy : undefined}
 									ondragstart={(e) => drag(e, entry)} ondragend={clearDrag}>
-									{#if desktop.current}
-										<img class="cover" src={entry.photo_path ? photoUrl(entry.photo_path) : pantryImage(entry.title)}
-											alt="" loading="lazy" draggable="false" />
-									{:else}
-										<RecipeThumb title={entry.title} photo={entry.photo_path} size={44} />
-									{/if}
+									<img class="cover" src={entry.photo_path ? photoUrl(entry.photo_path, desktop.current ? 'full' : 'thumb') : pantryImage(entry.title)}
+										alt="" loading="lazy" draggable="false" />
 									<span class="title">{entry.title}</span>
 								</a>
-								{#if desktop.current}
-									<div class="meal-actions">
-										<button type="button" class="more" aria-label="Options for {entry.title}"
-											aria-expanded={options === entry.id} disabled={busy}
-											onclick={(e) => {
-												trigger = e.currentTarget;
-												options = options === entry.id ? null : entry.id;
-											}}>•••</button>
-										{#if options === entry.id}
-											<div class="popover">
-												<label>Move to
-													{@render moveSelect(entry)}
-												</label>
-												<button class="remove" type="button" disabled={busy} onclick={() => {
-													options = null;
-													void send(`/api/plan/${entry.id}`, 'DELETE');
-												}}><Icon name="trash" size={16} /> Remove</button>
-											</div>
-										{/if}
-									</div>
-								{:else}
-									<button
-										type="button"
-										class="icon-btn"
-										disabled={busy}
-										aria-label="Remove {entry.title} from {formatDay(day, 'long')}"
-										onclick={() => send(`/api/plan/${entry.id}`, 'DELETE')}
-									>
-										<Icon name="close" />
-									</button>
-								{/if}
+								<div class="meal-actions">
+									<button type="button" class="more" aria-label="Options for {entry.title}"
+										aria-expanded={options === entry.id} disabled={busy}
+										onclick={(e) => {
+											trigger = e.currentTarget;
+											options = options === entry.id ? null : entry.id;
+										}}>•••</button>
+									{#if options === entry.id}
+										<div class="popover">
+											<label>Move to
+												{@render moveSelect(entry)}
+											</label>
+											<button class="remove" type="button" disabled={busy} onclick={() => {
+												options = null;
+												void send(`/api/plan/${entry.id}`, 'DELETE');
+											}}><Icon name="trash" size={16} /> Remove</button>
+										</div>
+									{/if}
+								</div>
 								<div class="controls">
 									{#if shown !== null}
 										<ServingsStepper servings={shown} onStep={(d) => step(entry, d)} small disabled={busy} />
 									{:else}
 										<span class="muted written">As written</span>
-									{/if}
-									{#if !desktop.current}
-										{@render moveSelect(entry)}
 									{/if}
 								</div>
 								{#if entry.shopped}
@@ -358,42 +339,48 @@
 		margin: 0;
 		padding: 0;
 	}
-	/* The recipe and its remove button on one line, what can be changed about it on the next. */
-	.entries li {
+	.recipe { display: flex; min-width: 0; color: var(--text); text-decoration: none; }
+	.title { min-width: 0; overflow-wrap: anywhere; }
+	.controls { display: flex; align-items: center; }
+	.meal-actions { position: absolute; top: 5px; right: 5px; }
+	.more {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
-		align-items: center;
-		gap: 8px 4px;
-		padding: 10px 0 8px;
-		border-top: 1px solid var(--line);
+		place-items: center;
+		background: #141815d9;
+		color: #fff7e6;
+		border: none;
+		border-radius: 50%;
+		width: 29px;
+		height: 29px;
+		padding: 0;
+		font-size: 13px;
+		cursor: pointer;
 	}
-	.recipe {
+	.more:hover, .more[aria-expanded=true] { background: #101210; }
+	.day:has(.popover), .entries li:has(.popover) { z-index: 4; }
+	.popover {
+		position: absolute;
+		right: 0;
+		top: 34px;
+		z-index: 1;
+		width: 174px;
+		padding: 12px;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		box-shadow: var(--shadow);
+	}
+	.popover select { margin-top: 5px; min-height: 36px; }
+	.remove {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		min-width: 0;
-		color: var(--text);
-		text-decoration: none;
-	}
-	.title {
-		min-width: 0;
-		font-weight: 600;
-		line-height: 1.3;
-		overflow-wrap: anywhere;
-	}
-	.entries .icon-btn {
-		margin-right: -10px;
-	}
-	.controls {
-		grid-column: 1 / -1;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
 		gap: 8px;
-	}
-	.written {
-		font-size: 0.95rem;
+		padding: 8px 0 0;
+		border: 0;
+		background: transparent;
+		cursor: pointer;
+		color: var(--danger);
+		font-size: .9rem;
 	}
 	.shopped {
 		grid-column: 1 / -1;
@@ -406,11 +393,51 @@
 	.shopped .link-btn {
 		margin-left: auto;
 	}
-	.controls select {
-		width: auto;
-		min-height: 40px;
-		padding: 4px 8px;
-		font-size: 0.95rem;
+	@media (width < 1024px) {
+		.week { margin: 0 0 20px; padding: 5px; background: var(--surface); border-radius: 14px; border: 1px solid var(--border); }
+		.dates { font: 21px Georgia, serif; }
+		.now { font-size: .78rem; }
+		.days { gap: 20px; }
+		.day, .day.today { border: none; padding: 0; background: transparent; box-shadow: none; }
+		.head h2 { font: 21px Georgia, serif; }
+		.head { border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+		.today .head { border-color: var(--accent); }
+		.today .badge { color: var(--accent); background: var(--accent-soft); }
+		.add { border: none; background: transparent; min-height: 44px; padding-inline: 5px; color: var(--accent); }
+		.entries { display: grid; gap: 10px; margin-top: 12px; }
+		.entries li {
+			--photo: clamp(80px, 24vw, 110px);
+			position: relative;
+			padding: 10px;
+			background: var(--surface);
+			border: 1px solid var(--border);
+			border-radius: 16px;
+			min-height: calc(var(--photo) + 22px);
+			display: flex;
+			flex-direction: column;
+			justify-content: center;
+			gap: 5px;
+		}
+		.recipe, .controls { margin-left: calc(var(--photo) + 14px); }
+		.cover { position: absolute; left: 10px; top: 10px; width: var(--photo); height: var(--photo); border-radius: 10px; object-fit: cover; }
+		.title { padding-right: 32px; font: 19px/1.16 Georgia, serif; letter-spacing: -.025em; }
+		.controls :global(.stepper .servings) { font-size: .82rem; font-weight: 500; color: var(--muted); }
+		.controls :global(.stepper .round) { background: var(--bg); width: 40px; height: 40px; }
+		.controls :global(.stepper) { gap: 1px; }
+		.meal-actions { right: 0; top: 0; }
+		.more { background: transparent; color: var(--muted); width: 44px; height: 44px; }
+		.more:hover, .more[aria-expanded=true] { background: var(--accent-soft); }
+		.popover { top: 42px; right: 4px; }
+		.popover select, .remove { min-height: 44px; font-size: 16px; }
+		.shopped { margin-top: 8px; margin-left: calc(var(--photo) + 14px); }
+		.written { font-size: .85rem; }
+	}
+	@media (width < 360px) {
+		.entries li { --photo: 68px; }
+		.title { font-size: 17px; }
+		.head h2 { font-size: 18px; }
+		.head { flex-wrap: wrap; gap: 4px; }
+		.controls :global(.stepper .servings) { white-space: normal; overflow-wrap: anywhere; }
 	}
 
 	@media (min-width: 1024px) {
@@ -473,47 +500,7 @@
 			pointer-events: none;
 		}
 		.title { padding-inline: 10px; font: normal 16px/1.2 Georgia, serif; }
-		.meal-actions { position: absolute; top: 5px; right: 5px; }
-		.more {
-			display: grid;
-			place-items: center;
-			background: #141815d9;
-			color: #fff7e6;
-			border: none;
-			border-radius: 50%;
-			width: 29px;
-			height: 29px;
-			padding: 0;
-			font-size: 13px;
-			cursor: pointer;
-		}
-		.more:hover, .more[aria-expanded=true] { background: #101210; }
-		.day:has(.popover), .entries li:has(.popover) { z-index: 4; }
-		.popover {
-			position: absolute;
-			right: 0;
-			top: 34px;
-			z-index: 1;
-			width: 174px;
-			padding: 12px;
-			background: var(--surface);
-			border: 1px solid var(--border);
-			border-radius: 12px;
-			box-shadow: var(--shadow);
-		}
 		.day:first-child .popover { left: -50px; right: auto; }
-		.popover select { margin-top: 5px; min-height: 36px; }
-		.remove {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			padding: 8px 0 0;
-			border: 0;
-			background: transparent;
-			cursor: pointer;
-			color: var(--danger);
-			font-size: .9rem;
-		}
 		.controls { justify-content: center; padding-inline: 4px; }
 		.written, .shopped { font-size: .8rem; padding: 5px 8px; }
 		.shopped { overflow-wrap: anywhere; }

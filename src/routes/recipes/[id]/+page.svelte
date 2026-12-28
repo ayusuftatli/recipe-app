@@ -4,6 +4,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import NutritionPanel from '$lib/components/NutritionPanel.svelte';
 	import PlanDaySheet from '$lib/components/PlanDaySheet.svelte';
+	import RecipeBrowser from '$lib/components/RecipeBrowser.svelte';
 	import RecipeView from '$lib/components/RecipeView.svelte';
 	import { pantryImage } from '$lib/pantry';
 	import { photoUrl } from '$lib/format';
@@ -33,56 +34,62 @@
 
 <svelte:head><title>{recipe.current.title} · Recipe Box</title></svelte:head>
 
-<div class="intro">
-	{#if recipe.photo_path}
-		<img class="hero" src={photoUrl(recipe.photo_path)} alt="" />
-	{:else}
-		<div class="hero illustration" style:--image={`url(${pantryImage(recipe.current.title)})`} aria-hidden="true"></div>
-	{/if}
+{#if data.collection}
+	<RecipeBrowser collection={data.collection} selected={recipe.id} />
+{/if}
 
-	{#if recipe.archived}
-		<p class="card archived">This recipe is archived.</p>
-	{/if}
+{#key recipe.id}
+	<div class="intro">
+		{#if recipe.photo_path}
+			<img class="hero" src={photoUrl(recipe.photo_path)} alt="" />
+		{:else}
+			<div class="hero illustration" style:--image={`url(${pantryImage(recipe.current.title)})`} aria-hidden="true"></div>
+		{/if}
 
-	<div class="heading">
-		<h1>
-			{recipe.current.title}
-			<a class="icon-btn" href="/recipes/{recipe.id}/edit#title" aria-label="Edit title"><Icon name="edit" size={18} /></a>
-		</h1>
-		<div class="row meta">
-			{#each recipe.tags as t (t)}
-				<a class="chip" href="/?tag={encodeURIComponent(t)}">{t}</a>
-			{/each}
-			<a class="link-btn version" href="/recipes/{recipe.id}/history" title="Version history">
-				<Icon name="history" size={16} /> Version {recipe.current.version_number}
-			</a>
+		{#if recipe.archived}
+			<p class="card archived">This recipe is archived.</p>
+		{/if}
+
+		<div class="heading">
+			<h1>
+				{recipe.current.title}
+				<a class="icon-btn" href="/recipes/{recipe.id}/edit#title" aria-label="Edit title"><Icon name="edit" size={18} /></a>
+			</h1>
+			<div class="row meta">
+				{#each recipe.tags as t (t)}
+					<a class="chip" href="/?tag={encodeURIComponent(t)}">{t}</a>
+				{/each}
+				<a class="link-btn version" href="/recipes/{recipe.id}/history" title="Version history">
+					<Icon name="history" size={16} /> Version {recipe.current.version_number}
+				</a>
+			</div>
 		</div>
 	</div>
-</div>
 
-{#key amountsKey}
-	<RecipeView
-		version={recipe.current}
-		scalable
-		pinCook
-		onSaveScaled={saveScaled}
-		onPlan={recipe.archived ? undefined : (servings) => (planning = { servings })}
-	/>
+	{#key amountsKey}
+		<RecipeView
+			version={recipe.current}
+			scalable
+			pinCook
+			onSaveScaled={saveScaled}
+			onPlan={recipe.archived ? undefined : (servings) => (planning = { servings })}
+		/>
+	{/key}
+	{#if planning}
+		<PlanDaySheet
+			recipeId={recipe.id}
+			title={recipe.current.title}
+			servings={planning.servings}
+			recipeServings={recipe.current.servings}
+			onClose={() => (planning = null)}
+		/>
+	{/if}
+	<NutritionPanel recipeId={recipe.id} version={recipe.current} foods={data.foods} matching={data.matching} onChanged={refreshAfterNavigation} />
+
+	<form method="POST" action={recipe.archived ? '?/unarchive' : '?/archive'} use:enhance class="archive-form">
+		<button class="link-btn quiet" type="submit">{recipe.archived ? 'Unarchive this recipe' : 'Archive this recipe'}</button>
+	</form>
 {/key}
-{#if planning}
-	<PlanDaySheet
-		recipeId={recipe.id}
-		title={recipe.current.title}
-		servings={planning.servings}
-		recipeServings={recipe.current.servings}
-		onClose={() => (planning = null)}
-	/>
-{/if}
-<NutritionPanel recipeId={recipe.id} version={recipe.current} foods={data.foods} matching={data.matching} onChanged={refreshAfterNavigation} />
-
-<form method="POST" action={recipe.archived ? '?/unarchive' : '?/archive'} use:enhance class="archive-form">
-	<button class="link-btn quiet" type="submit">{recipe.archived ? 'Unarchive this recipe' : 'Archive this recipe'}</button>
-</form>
 
 <style>
 	.hero {
@@ -103,14 +110,22 @@
 		margin-top: 24px;
 	}
 
-	.illustration { display: none; }
+	.illustration { background: var(--image) center / cover; }
 	.intro, .heading { display: contents; }
 	@media (min-width: 1024px) {
 		.intro { display: flex; align-items: center; gap: 30px; flex-wrap: wrap; }
 		.heading { display: block; flex: 1; min-width: 0; }
-		.illustration { display: block; background: var(--image) center / cover; }
+
 		.hero { width: 28%; aspect-ratio: 4 / 3; margin: 0; border-radius: 12px; }
 		h1 { margin-top: 0; }
+		:global(main.split) .intro { gap: 20px; }
+		:global(main.split) .heading h1 { font-size: clamp(30px, 2.5vw, 42px); }
+		:global(main.split) .hero { width: 31%; }
 		.archived { order: -1; width: 100%; }
+	}
+	@media (width < 1024px) {
+		.hero { width: 100%; margin: 16px 0 0; aspect-ratio: 1.95; border-radius: 16px; }
+		h1 { margin-top: 16px; }
+		.meta { margin-bottom: 12px; }
 	}
 </style>

@@ -311,47 +311,70 @@ label {
 	}
 }
 
-/* The desktop shell is present only on signed-in, online routes. */
+body:has(.pantry) {
+	--bg: light-dark(#fffcf5, #202320);
+	--text: light-dark(#332e21, #fff7e6);
+	--border: light-dark(#e4dece, #494940);
+	--muted: light-dark(#726958, #c2b9a7);
+	--accent: light-dark(#164c44, #9bd6c8);
+	--accent-soft: light-dark(#deece6, #253f38);
+	--terra: light-dark(#a44329, #ffb79b);
+}
+
+.pantry ~ main h1 {
+	font: normal clamp(36px, 3.4vw, 52px)/1.12 Georgia, serif;
+	letter-spacing: -.035em;
+	overflow-wrap: anywhere;
+}
+.pantry ~ main h1.sr-only {
+	position: static;
+	clip-path: none;
+	height: auto;
+	width: auto;
+	margin: 0 0 24px;
+}
+.eyebrow {
+	color: var(--terra);
+	font-size: .74rem;
+	font-weight: 650;
+	text-transform: uppercase;
+	letter-spacing: .15em;
+}
+
+@media (width < 1024px) {
+	.pantry ~ main h1 { font-size: clamp(30px, 8.6vw, 36px); }
+	.pantry ~ main h1.sr-only { margin: 22px 0 16px; }
+	.pantry ~ main h2 { font: normal 24px/1.2 Georgia, serif; letter-spacing: -.025em; }
+	.pantry ~ main .btn { border-radius: 12px; }
+	.pantry ~ main .chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+	.pantry ~ main .action-bar { background: var(--bg); }
+	.pantry ~ main .action-bar .btn { min-height: 48px; padding-inline: 8px; }
+	body:has(.pantry) { --surface: light-dark(#fff, #2c302b); --line: light-dark(#ede8dd, #41453f); }
+}
+
 @media (min-width: 1024px) {
 	body:has(.pantry) {
 		--rail: clamp(212px, 18vw, 268px);
 		--gutter: clamp(28px, 3.5vw, 64px);
-		--bg: light-dark(#fffcf5, #202320);
-		--text: light-dark(#332e21, #fff7e6);
-		--border: light-dark(#e4dece, #494940);
-		--muted: light-dark(#726958, #c2b9a7);
-		--accent: light-dark(#164c44, #9bd6c8);
-		--accent-soft: light-dark(#deece6, #253f38);
-		--terra: light-dark(#a44329, #ffb79b);
 		padding-left: var(--rail);
 	}
 	body:has(.pantry) main {
 		--tabbar: 0px;
 		padding-top: 36px;
 	}
+	body:has(main.split) {
+		--browser: clamp(260px, 23vw, 380px);
+		--gutter: clamp(20px, 2.4vw, 44px);
+		padding-left: calc(var(--rail) + var(--browser));
+	}
+	.pantry ~ main.split .action-bar {
+		left: calc(var(--rail) + var(--browser));
+		padding-inline: var(--gutter);
+	}
 	body:has(.pantry) nav.tabbar { display: none; }
 	.pantry ~ main .action-bar {
 		left: var(--rail);
 		padding-inline: max(16px, calc((100% - var(--rail)) / 2 - 364px));
-	}
-	.pantry ~ main h1 {
-		font: normal clamp(36px, 3.4vw, 52px)/1.12 Georgia, serif;
-		letter-spacing: -.035em;
-		overflow-wrap: anywhere;
-	}
-	.pantry ~ main h1.sr-only {
-		position: static;
-		clip-path: none;
-		height: auto;
-		width: auto;
-		margin: 0 0 24px;
-	}
-	.eyebrow {
-		color: var(--terra);
-		font-size: .74rem;
-		font-weight: 650;
-		text-transform: uppercase;
-		letter-spacing: .15em;
 	}
 	.pantry ~ main .btn:hover { filter: brightness(.94); }
 }

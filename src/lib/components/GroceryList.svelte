@@ -305,4 +305,26 @@
 	.staple-actions {
 		padding: 4px 10px 12px 0;
 	}
+	@media (width < 1024px) {
+		input[type='checkbox'] {
+			appearance: none;
+			display: grid;
+			place-content: center;
+			width: 24px;
+			height: 24px;
+			border-radius: 50%;
+			border: 1.5px solid var(--muted);
+		}
+		input:checked { background: var(--accent); border-color: var(--accent); }
+		input:checked::after {
+			content: '';
+			width: 5px;
+			height: 10px;
+			transform: rotate(45deg) translate(-1px, -1px);
+			border: solid var(--accent-text);
+			border-width: 0 2px 2px 0;
+		}
+		.amount { font-size: .9rem; font-weight: 500; color: var(--accent); }
+		.items { border-radius: 16px; }
+	}
 </style>

@@ -319,4 +319,11 @@
 		:global(main.wide) .spread .section-head { flex-wrap: wrap; }
 		:global(main.wide) .spread .steps { font-size: 1.08rem; line-height: 1.7; }
 	}
+	@media (1024px <= width < 1380px) {
+		:global(main.split) .spread { display: block; }
+	}
+	@media (width < 1024px) {
+		.section-head { flex-wrap: wrap; gap: 6px; margin-top: 20px; }
+		.section-head :global(.stepper .round) { width: 40px; height: 40px; }
+	}
 </style>
