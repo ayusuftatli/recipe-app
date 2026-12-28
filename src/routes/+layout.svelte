@@ -18,6 +18,7 @@
 		{ route: '/plan', href: '/plan', label: 'Plan', icon: 'calendar' },
 		{ route: '/groceries', href: '/groceries', label: 'Groceries', icon: 'cart' }
 	] as const;
+	const chapters = $derived((path === '/' ? page.data.tags ?? [] : []) as string[]);
 	const tabbed = $derived(!page.error && TABS.some((t) => t.route === page.route.id));
 	let online = $state(true);
 
@@ -84,7 +85,30 @@
 </script>
 
 {#if path !== '/login'}
-	<header>
+	{#if !offlinePage}
+		<aside class="pantry">
+			<a href="/" class="wordmark"><Icon name="book" size={25} /> Recipe Box</a>
+			<nav aria-label="Main">
+				{#each TABS as tab}
+					{@const active = path === tab.href || (tab.href === '/' && path.startsWith('/recipes/'))}
+					<a href={tab.href} aria-current={active ? 'page' : undefined}>
+						<Icon name={tab.icon} /> {tab.route === '/plan' ? 'Meal plan' : tab.label}
+					</a>
+				{/each}
+			</nav>
+			{#if chapters.length}
+				<nav aria-label="Chapters" class="chapters">
+					<div class="eyebrow">Chapters</div>
+					<a href="/" aria-current={!page.url.searchParams.get('tag') ? 'true' : undefined}>All</a>
+					{#each chapters as tag}
+						<a href="/?tag={encodeURIComponent(tag)}" aria-current={page.url.searchParams.get('tag') === tag ? 'true' : undefined}>{tag}</a>
+					{/each}
+				</nav>
+			{/if}
+			<a class="settings" href="/settings" aria-current={path === '/settings' ? 'page' : undefined}><Icon name="settings" /> Settings</a>
+		</aside>
+	{/if}
+	<header class:topLevel={!sub && !offlinePage}>
 		{#if sub}
 			<a class="icon-btn" href={sub.back} aria-label={sub.backLabel} onclick={goBack}><Icon name="back" size={24} /></a>
 			<span class="where">{sub.label}</span>
@@ -114,7 +138,7 @@
 	{/if}
 {/if}
 
-<main>
+<main class:wide={path === '/' || path === '/plan' || page.route.id === '/recipes/[id]'}>
 	{@render children()}
 </main>
 
@@ -169,5 +193,46 @@
 		gap: 8px;
 		margin-left: auto;
 		padding-right: 4px;
+	}
+
+	.pantry { display: none; }
+	@media (min-width: 1024px) {
+		.pantry {
+			display: flex;
+			flex-direction: column;
+			position: fixed;
+			inset: 0 auto 0 0;
+			width: var(--rail);
+			background: #123d39;
+			color: #fff7e6;
+			padding: 38px 18px 24px;
+			overflow-y: auto;
+			gap: 34px;
+		}
+		.pantry a {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			padding: 11px 14px;
+			margin-bottom: 4px;
+			border-radius: 8px;
+			color: inherit;
+			text-decoration: none;
+			overflow-wrap: anywhere;
+		}
+		.pantry a:hover { background: #ffffff10; }
+		.pantry a[aria-current] { background: #ffffff21; font-weight: 600; }
+		.pantry .wordmark {
+			font: bold italic clamp(23px, 2vw, 29px) Georgia, serif;
+			letter-spacing: -0.8px;
+			padding: 2px 6px;
+		}
+		.chapters { font-size: .92rem; }
+		.chapters a { padding-block: 8px; }
+		.chapters .eyebrow { color: #b7d4ca; margin: 0 14px 14px; }
+		.pantry .settings { margin-top: auto; }
+		.topLevel { display: none; }
+		.pantry + header { padding-inline: var(--gutter); background: var(--bg); }
+		main.wide { max-width: 1580px; padding-inline: var(--gutter); }
 	}
 </style>

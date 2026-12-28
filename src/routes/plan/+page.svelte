@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MediaQuery } from 'svelte/reactivity';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '$lib/components/Icon.svelte';
@@ -70,6 +71,51 @@
 		const date = (e.currentTarget as HTMLSelectElement).value;
 		if (date !== entry.date) void send(`/api/plan/${entry.id}`, 'PATCH', { date });
 	}
+
+	const desktop = new MediaQuery('(min-width: 1024px)');
+	let library = $state<RecipeSummary[]>([]);
+	let selected = $state<RecipeSummary | null>(null);
+	let dragged = $state<PlanEntry | RecipeSummary | null>(null);
+	let over = $state('');
+
+	$effect(() => {
+		if (!desktop.current) {
+			selected = null;
+			return;
+		}
+		const controller = new AbortController();
+		fetch('/api/recipes', { signal: controller.signal })
+			.then(async (res) => {
+				if (res.ok) library = await res.json();
+			})
+			.catch(() => { /* The per-day picker remains available. */ });
+		return () => controller.abort();
+	});
+
+	function drag(event: DragEvent, item: PlanEntry | RecipeSummary) {
+		if (busy || !event.dataTransfer) return event.preventDefault();
+		dragged = item;
+		event.dataTransfer.effectAllowed = 'date' in item ? 'move' : 'copy';
+		event.dataTransfer.setData('text/plain', item.title);
+	}
+
+	function clearDrag() {
+		dragged = null;
+		over = '';
+	}
+
+	async function place(day: string, item: PlanEntry | RecipeSummary | null) {
+		clearDrag();
+		if (busy) return;
+		if (!item) {
+			error = '';
+			addingTo = day;
+		} else if ('date' in item) {
+			if (item.date !== day) await send(`/api/plan/${item.id}`, 'PATCH', { date: day });
+		} else if (await send('/api/plan', 'POST', { date: day, recipe_id: item.id })) {
+			selected = null;
+		}
+	}
 </script>
 
 <svelte:head><title>Meal plan · Recipe Box</title></svelte:head>
@@ -95,11 +141,25 @@
 	<ul class="days">
 		{#each days as day (day)}
 			{@const entries = byDay.get(day) ?? []}
-			<li class="card day" class:today={day === today} class:past={today !== null && day < today}>
+			<li class="card day"
+				class:target={over === day}
+				ondragover={(e) => {
+					if (!dragged || busy) return;
+					e.preventDefault();
+					over = day;
+				}}
+				ondragleave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) over = ''; }}
+				ondrop={(e) => {
+					if (!dragged) return;
+					e.preventDefault();
+					void place(day, dragged);
+				}}
+				class:today={day === today} class:past={today !== null && day < today}
+			>
 				<div class="head">
-					<h2>{formatDay(day, 'long')}</h2>
+					<h2>{formatDay(day, desktop.current ? 'short' : 'long')}</h2>
 					{#if day === today}<span class="badge">Today</span>{/if}
-					<button type="button" class="btn small add" onclick={() => ((error = ''), (addingTo = day))} aria-label="Add a recipe to {formatDay(day, 'long')}">
+					<button type="button" class="btn small add" disabled={busy} onclick={() => place(day, selected)} aria-label="Add a recipe to {formatDay(day, 'long')}">
 						<Icon name="plus" size={18} /> Add
 					</button>
 				</div>
@@ -108,7 +168,8 @@
 						{#each entries as entry (entry.id)}
 							{@const shown = entry.servings ?? entry.recipe_servings}
 							<li>
-								<a class="recipe" href="/recipes/{entry.recipe_id}">
+								<a class="recipe" href="/recipes/{entry.recipe_id}" draggable={desktop.current ? !busy : undefined}
+									ondragstart={(e) => drag(e, entry)} ondragend={clearDrag}>
 									<RecipeThumb title={entry.title} photo={entry.photo_path} size={44} />
 									<span class="title">{entry.title}</span>
 								</a>
@@ -129,7 +190,7 @@
 									{/if}
 									<select value={entry.date} disabled={busy} onchange={(e) => move(entry, e)} aria-label="Move {entry.title} to another day">
 										{#each days as d (d)}
-											<option value={d}>{formatDay(d)}</option>
+											<option value={d}>{desktop.current && entry.date === d ? 'Move' : formatDay(d)}</option>
 										{/each}
 										<option value={addDays(entry.date, 7)}>A week later</option>
 									</select>
@@ -149,6 +210,23 @@
 			</li>
 		{/each}
 	</ul>
+{/if}
+
+{#if desktop.current && library.length}
+	<h2>Choose a recipe</h2>
+	<p class="muted" aria-live="polite">
+		{selected ? `Select Add on a day for ${selected.title}.` : 'Drag a recipe onto a day, or select it and choose Add.'}
+	</p>
+	<div class="library">
+		{#each library as recipe (recipe.id)}
+			<button type="button" disabled={busy} draggable={!busy} aria-pressed={selected?.id === recipe.id}
+				ondragstart={(e) => drag(e, recipe)} ondragend={clearDrag}
+				onclick={() => (selected = selected?.id === recipe.id ? null : recipe)}>
+				<RecipeThumb title={recipe.title} photo={recipe.photo_path} />
+				{recipe.title}
+			</button>
+		{/each}
+	</div>
 {/if}
 
 {#if addingTo}
@@ -268,5 +346,44 @@
 		min-height: 40px;
 		padding: 4px 8px;
 		font-size: 0.95rem;
+	}
+
+	@media (min-width: 1024px) {
+		.week { margin-bottom: 20px; }
+		.dates { font: normal 26px Georgia, serif; }
+		.days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(5px, .7vw, 14px); }
+		.day { min-height: 220px; padding: 10px 6px; margin: 0; }
+		.day.target { background: var(--accent-soft); outline: 2px dashed var(--accent); }
+		.head, .recipe, .controls { flex-direction: column; justify-content: center; }
+		.head { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+		.entries li:first-child { border-top: 0; }
+		.head h2 { font-size: .9rem; text-align: center; }
+		.add { margin: 0; }
+		.entries li { display: flex; flex-direction: column; padding: 14px 0; }
+		.entries .icon-btn { margin: 0; min-height: 30px; }
+		.recipe { width: 100%; text-align: center; font-size: .9rem; cursor: grab; }
+		.recipe :global(.thumb) { pointer-events: none; }
+		.controls, .controls select, .shopped { width: 100%; font-size: .8rem; }
+		.controls select { padding: 4px; min-height: 34px; }
+		.controls :global(.stepper) { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; }
+		.controls :global(.stepper .servings) { grid-column: 1 / -1; grid-row: 1; font-size: .8rem; white-space: normal; overflow-wrap: anywhere; }
+		.controls :global(.stepper .round) { width: 32px; height: 32px; }
+		.library { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+		.library button {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			padding: 10px;
+			font: normal 18px Georgia, serif;
+			text-align: left;
+			overflow-wrap: anywhere;
+			background: var(--surface);
+			border: 1px solid var(--border);
+			border-radius: 12px;
+			cursor: grab;
+		}
+		.library button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
+		.library button:hover { border-color: var(--accent); }
+		.library :global(.thumb) { pointer-events: none; }
 	}
 </style>

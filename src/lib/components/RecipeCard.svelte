@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { pantryImage } from '$lib/pantry';
 	let {
 		href,
 		title,
@@ -8,7 +9,7 @@
 		href: string;
 		title: string;
 		tags: string[];
-		/** Thumbnail URL. Without one the card shows the title's first letter. */
+		/** Thumbnail URL. Without one the card uses an illustration on desktop and an initial on mobile. */
 		photo?: string;
 	} = $props();
 
@@ -19,7 +20,7 @@
 	{#if photo}
 		<img src={photo} alt="" loading="lazy" width="400" height="400" />
 	{:else}
-		<div class="letter" aria-hidden="true">{initial}</div>
+		<div class="letter" style:--image={`url(${pantryImage(title)})`} aria-hidden="true">{initial}</div>
 	{/if}
 	<div class="meta">
 		<div class="title">{title}</div>
@@ -74,5 +75,38 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+
+	@media (min-width: 1024px) {
+		.letter {
+			background: var(--image) center / cover;
+			color: transparent;
+		}
+
+		:global(.pantry ~ main) .recipe-card {
+			border: none;
+			background: transparent;
+			border-radius: 0;
+		}
+		:global(.pantry ~ main) .recipe-card:hover .title { color: var(--terra); }
+		:global(.pantry ~ main) :is(img, .letter) {
+			aspect-ratio: 4 / 3;
+			border-radius: 10px;
+		}
+		:global(.pantry ~ main) .meta { padding: 11px 0 0; }
+		:global(.pantry ~ main) .title {
+			font: normal clamp(19px, 1.55vw, 26px)/1.16 Georgia, serif;
+			letter-spacing: -.025em;
+		}
+		:global(.pantry ~ main) .tags { margin-top: 5px; font-size: .9rem; }
+		:global(.grid.list) .recipe-card {
+			flex-direction: row;
+			align-items: center;
+			border-bottom: 1px solid var(--border);
+			gap: 20px;
+			padding: 14px 0;
+		}
+		:global(.grid.list) :is(img, .letter) { width: 96px; flex: none; }
+		:global(.grid.list) .meta { padding: 0; }
 	}
 </style>

@@ -1,10 +1,22 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import Icon from '$lib/components/Icon.svelte';
 	import RecipeCard from '$lib/components/RecipeCard.svelte';
 	import { photoUrl } from '$lib/format';
 
 	let { data } = $props();
+
+	let list = $state(false);
+	onMount(() => {
+		try { list = localStorage.getItem('recipe-layout') === 'list'; } catch { /* Storage unavailable */ }
+		return () => clearTimeout(timer);
+	});
+
+	function setList(value: boolean) {
+		list = value;
+		try { localStorage.setItem('recipe-layout', value ? 'list' : 'grid'); } catch { /* Session only */ }
+	}
 
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -29,11 +41,25 @@
 
 <svelte:head><title>Recipe Box</title></svelte:head>
 
-<form class="search" method="GET" action="/" onsubmit={(e) => e.preventDefault()}>
-	<Icon name="search" />
-	<input type="search" name="q" placeholder="Search title or ingredient" value={data.q} oninput={onSearch} aria-label="Search" />
-	{#if data.tag}<input type="hidden" name="tag" value={data.tag} />{/if}
-</form>
+<div class="collection">
+	<div>
+		<div class="eyebrow">My cookbook</div>
+		<h1>{data.tag || 'All recipes'}</h1>
+	</div>
+	<a class="btn primary" href="/recipes/new"><Icon name="plus" /> Add recipe</a>
+</div>
+
+<div class="toolbar">
+	<form class="search" method="GET" action="/" onsubmit={(e) => e.preventDefault()}>
+		<Icon name="search" />
+		<input type="search" name="q" placeholder="Search title or ingredient" value={data.q} oninput={onSearch} aria-label="Search" />
+		{#if data.tag}<input type="hidden" name="tag" value={data.tag} />{/if}
+	</form>
+	<div class="views" role="group" aria-label="Recipe layout">
+		<button aria-pressed={!list} onclick={() => setList(false)}><Icon name="grid" size={17} /> Grid</button>
+		<button aria-pressed={list} onclick={() => setList(true)}><Icon name="form" size={18} /> List</button>
+	</div>
+</div>
 
 {#if data.tags.length}
 	<div class="chips">
@@ -56,7 +82,7 @@
 	{/if}
 {:else}
 	<p class="count muted" aria-live="polite">{data.recipes.length} {data.recipes.length === 1 ? 'recipe' : 'recipes'}</p>
-	<ul class="grid">
+	<ul class="grid" class:list>
 		{#each data.recipes as r (r.id)}
 			<li>
 				<RecipeCard href="/recipes/{r.id}" title={r.title} tags={r.tags} photo={r.photo_path ? photoUrl(r.photo_path, 'thumb') : undefined} />
@@ -70,6 +96,7 @@
 {/if}
 
 <style>
+	.collection, .views { display: none; }
 	.search {
 		position: relative;
 		margin-top: 12px;
@@ -147,5 +174,42 @@
 		font-weight: 600;
 		text-decoration: none;
 		box-shadow: var(--shadow);
+	}
+
+	@media (min-width: 1024px) {
+		.fab, .empty .btn { display: none; }
+		.collection, .toolbar, .views, .views button {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+		}
+		.collection { justify-content: space-between; margin: 0 0 28px; }
+		.collection h1 { margin: 4px 0 0; overflow-wrap: anywhere; }
+		.collection .btn { flex: none; background: var(--terra); border-color: var(--terra); }
+		.search { flex: 1; margin: 0; }
+		.search input[type='search'] { border-radius: 9px; }
+		.views { gap: 2px; }
+		.views button {
+			cursor: pointer;
+			gap: 7px;
+			background: transparent;
+			border: 0;
+			padding: 11px 15px;
+			border-radius: 8px;
+			font-size: .94rem;
+		}
+		.views button[aria-pressed='true'], .chips .chip.active {
+			background: var(--text);
+			color: var(--bg);
+			border-color: var(--text);
+		}
+		.chips { flex-wrap: wrap; padding-top: 18px; }
+		.count { margin: 16px 0 14px; }
+		.grid { gap: 30px clamp(16px, 1.6vw, 28px); }
+		.grid.list { grid-template-columns: minmax(0, 1fr); gap: 0; }
+		.grid li { min-width: 0; }
+	}
+	@media (min-width: 1440px) {
+		.grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 	}
 </style>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="shadeRB" x2="95%" y2="35%">
+<stop stop-color="#fff5c6" stop-opacity=".4"/>
+<stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#390e13" stop-opacity=".33"/>
+</linearGradient>
+<filter id="grainRB">
+<feTurbulence baseFrequency=".58" numOctaves="3" stitchTiles="stitch"/>
+</filter>
+</defs>
+<rect width="200" height="150" fill="#d7c6d3"/>
+<ellipse cx="104" cy="111" rx="60" ry="7" fill="#613418" opacity=".14"/>
+<g transform="translate(85 77) rotate(-14) scale(1.04)">
+<path d="M-6 -45C-5 -18 -46 -13 -36 21C-27 53 38 47 37 10C35 -14 11 -16 6 -45Z" fill="#67354e"/>
+<path d="M-6 -45C-5 -18 -46 -13 -36 21C-27 53 38 47 37 10C35 -14 11 -16 6 -45Z" fill="url(#shadeRB)"/>
+<g transform="translate(0 -32)">
+<path d="M0 0Q15 -32 51 -17Q28 9 0 0" fill="#394f29"/>
+<path d="M1 0L42 -15" stroke="#9aa365" fill="none"/>
+</g>
+</g>
+<g transform="translate(132 94) rotate(23)">
+<circle r="31" fill="#67354e"/>
+<circle r="28" fill="#fff0ca"/>
+<path transform="rotate(0)" d="M0 -3L-7 -23Q0 -26 7 -23Z" fill="#ae4850"/>
+<path transform="rotate(36)" d="M0 -3L-7 -23Q0 -26 7 -23Z" fill="#ae4850"/>
+<path transform="rotate(72)" d="M0 -3L-7 -23Q0 -26 7 -23Z" fill="#ae4850"/>
+<path transform="rotate(108)" d="M0 -3L-7 -23Q0 -26 7 -23Z" fill="#ae4850"/>
+<path transform="rotate(144)" d="M0 -3L-7 -23Q0 -26 7 -23Z" fill="#ae4850"/>
+<path transform="rotate(180)" d="M0 -3L-7 -23Q0 -26 7 -23Z" fill="#ae4850"/>
+<path transform="rotate(216)" d="M0 -3L-7 -23Q0 -26 7 -23Z" fill="#ae4850"/>
+<path transform="rotate(252)" d="M0 -3L-7 -23Q0 -26 7 -23Z" fill="#ae4850"/>
+<path transform="rotate(288)" d="M0 -3L-7 -23Q0 -26 7 -23Z" fill="#ae4850"/>
+<path transform="rotate(324)" d="M0 -3L-7 -23Q0 -26 7 -23Z" fill="#ae4850"/>
+</g>
+<rect width="200" height="150" filter="url(#grainRB)" opacity=".23"/>
+</svg>

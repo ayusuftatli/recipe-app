@@ -5,6 +5,7 @@
 	import NutritionPanel from '$lib/components/NutritionPanel.svelte';
 	import PlanDaySheet from '$lib/components/PlanDaySheet.svelte';
 	import RecipeView from '$lib/components/RecipeView.svelte';
+	import { pantryImage } from '$lib/pantry';
 	import { photoUrl } from '$lib/format';
 	import type { RecipeDraft } from '$lib/schema';
 
@@ -32,25 +33,31 @@
 
 <svelte:head><title>{recipe.current.title} · Recipe Box</title></svelte:head>
 
-{#if recipe.photo_path}
-	<img class="hero" src={photoUrl(recipe.photo_path)} alt="" />
-{/if}
+<div class="intro">
+	{#if recipe.photo_path}
+		<img class="hero" src={photoUrl(recipe.photo_path)} alt="" />
+	{:else}
+		<div class="hero illustration" style:--image={`url(${pantryImage(recipe.current.title)})`} aria-hidden="true"></div>
+	{/if}
 
-{#if recipe.archived}
-	<p class="card archived">This recipe is archived.</p>
-{/if}
+	{#if recipe.archived}
+		<p class="card archived">This recipe is archived.</p>
+	{/if}
 
-<h1>
-	{recipe.current.title}
-	<a class="icon-btn" href="/recipes/{recipe.id}/edit#title" aria-label="Edit title"><Icon name="edit" size={18} /></a>
-</h1>
-<div class="row meta">
-	{#each recipe.tags as t (t)}
-		<a class="chip" href="/?tag={encodeURIComponent(t)}">{t}</a>
-	{/each}
-	<a class="link-btn version" href="/recipes/{recipe.id}/history" title="Version history">
-		<Icon name="history" size={16} /> Version {recipe.current.version_number}
-	</a>
+	<div class="heading">
+		<h1>
+			{recipe.current.title}
+			<a class="icon-btn" href="/recipes/{recipe.id}/edit#title" aria-label="Edit title"><Icon name="edit" size={18} /></a>
+		</h1>
+		<div class="row meta">
+			{#each recipe.tags as t (t)}
+				<a class="chip" href="/?tag={encodeURIComponent(t)}">{t}</a>
+			{/each}
+			<a class="link-btn version" href="/recipes/{recipe.id}/history" title="Version history">
+				<Icon name="history" size={16} /> Version {recipe.current.version_number}
+			</a>
+		</div>
+	</div>
 </div>
 
 {#key amountsKey}
@@ -94,5 +101,16 @@
 	}
 	.archive-form {
 		margin-top: 24px;
+	}
+
+	.illustration { display: none; }
+	.intro, .heading { display: contents; }
+	@media (min-width: 1024px) {
+		.intro { display: flex; align-items: center; gap: 30px; flex-wrap: wrap; }
+		.heading { display: block; flex: 1; min-width: 0; }
+		.illustration { display: block; background: var(--image) center / cover; }
+		.hero { width: 28%; aspect-ratio: 4 / 3; margin: 0; border-radius: 12px; }
+		h1 { margin-top: 0; }
+		.archived { order: -1; width: 100%; }
 	}
 </style>

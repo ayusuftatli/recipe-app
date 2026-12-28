@@ -310,3 +310,48 @@ label {
 		max-width: 320px;
 	}
 }
+
+/* The desktop shell is present only on signed-in, online routes. */
+@media (min-width: 1024px) {
+	body:has(.pantry) {
+		--rail: clamp(212px, 18vw, 268px);
+		--gutter: clamp(28px, 3.5vw, 64px);
+		--bg: light-dark(#fffcf5, #202320);
+		--text: light-dark(#332e21, #fff7e6);
+		--border: light-dark(#e4dece, #494940);
+		--muted: light-dark(#726958, #c2b9a7);
+		--accent: light-dark(#164c44, #9bd6c8);
+		--accent-soft: light-dark(#deece6, #253f38);
+		--terra: light-dark(#a44329, #ffb79b);
+		padding-left: var(--rail);
+	}
+	body:has(.pantry) main {
+		--tabbar: 0px;
+		padding-top: 36px;
+	}
+	body:has(.pantry) nav.tabbar { display: none; }
+	.pantry ~ main .action-bar {
+		left: var(--rail);
+		padding-inline: max(16px, calc((100% - var(--rail)) / 2 - 364px));
+	}
+	.pantry ~ main h1 {
+		font: normal clamp(36px, 3.4vw, 52px)/1.12 Georgia, serif;
+		letter-spacing: -.035em;
+		overflow-wrap: anywhere;
+	}
+	.pantry ~ main h1.sr-only {
+		position: static;
+		clip-path: none;
+		height: auto;
+		width: auto;
+		margin: 0 0 24px;
+	}
+	.eyebrow {
+		color: var(--terra);
+		font-size: .74rem;
+		font-weight: 650;
+		text-transform: uppercase;
+		letter-spacing: .15em;
+	}
+	.pantry ~ main .btn:hover { filter: brightness(.94); }
+}

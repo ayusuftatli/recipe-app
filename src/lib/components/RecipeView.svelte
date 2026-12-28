@@ -123,70 +123,75 @@
 	<CookMode title={version.title} {ingredients} steps={version.steps} onClose={() => (cooking = false)} />
 {/if}
 
-<div class="section-head">
-	<h2>Ingredients</h2>
-	{#if hasStepper && servings !== null}
-		<ServingsStepper {servings} onStep={stepServings} />
-	{/if}
-</div>
+<div class="spread">
+	<section>
+		<div class="section-head">
+			<h2>Ingredients</h2>
+			{#if hasStepper && servings !== null}
+				<ServingsStepper {servings} onStep={stepServings} />
+			{/if}
+		</div>
 
-{#if canScale}
-	<ScaleControls
-		{version}
-		bind:mode
-		bind:target
-		bind:anchorId
-		{factor}
-		{hasStepper}
-		onSave={onSaveScaled ? saveScaled : undefined}
-		{saving}
-		error={saveError}
-	/>
-{/if}
+		{#if canScale}
+			<ScaleControls
+				{version}
+				bind:mode
+				bind:target
+				bind:anchorId
+				{factor}
+				{hasStepper}
+				onSave={onSaveScaled ? saveScaled : undefined}
+				{saving}
+				error={saveError}
+			/>
+		{/if}
 
-{#if version.ingredients.length === 0}
-	<p class="muted">None.</p>
-{/if}
-{#each ingredientRuns as run, r (r)}
-	{#if run.group}<h3>{run.group}</h3>{/if}
-	<ul class="ingredients card">
-		{#each run.items as ing (ing.id)}
-			<li>
-				{#if percents}
-					{@const percent = percents.get(ing.id)}
-					<span class="amount">{percent == null ? '–' : `${percent} %`}</span>
-				{:else}
-					<span class="amount">{formatQty(ing.qty)} {ing.unit ?? ''}</span>
-				{/if}
-				<span class="name">
-					{ing.name}{#if ing.note}<span class="muted">, {ing.note}</span>{/if}
-					{#if ing.optional}<span class="badge">optional</span>{/if}
-					{#if ing.qty_only && (scaled || percents)}
-						<span class="badge warn">{percents ? 'no weight' : 'no weight, scaled by quantity'}</span>
-					{/if}
-				</span>
-				<span class="grams muted">
-					{#if showGrams(ing)}{ing.grams_estimated ? '≈' : ''}{formatGrams(ing.grams)}{/if}
-				</span>
-			</li>
+		{#if version.ingredients.length === 0}
+			<p class="muted">None.</p>
+		{/if}
+		{#each ingredientRuns as run, r (r)}
+			{#if run.group}<h3>{run.group}</h3>{/if}
+			<ul class="ingredients card">
+				{#each run.items as ing (ing.id)}
+					<li>
+						{#if percents}
+							{@const percent = percents.get(ing.id)}
+							<span class="amount">{percent == null ? '–' : `${percent} %`}</span>
+						{:else}
+							<span class="amount">{formatQty(ing.qty)} {ing.unit ?? ''}</span>
+						{/if}
+						<span class="name">
+							{ing.name}{#if ing.note}<span class="muted">, {ing.note}</span>{/if}
+							{#if ing.optional}<span class="badge">optional</span>{/if}
+							{#if ing.qty_only && (scaled || percents)}
+								<span class="badge warn">{percents ? 'no weight' : 'no weight, scaled by quantity'}</span>
+							{/if}
+						</span>
+						<span class="grams muted">
+							{#if showGrams(ing)}{ing.grams_estimated ? '≈' : ''}{formatGrams(ing.grams)}{/if}
+						</span>
+					</li>
+				{/each}
+			</ul>
 		{/each}
-	</ul>
-{/each}
-
-<h2>Steps</h2>
-{#if version.steps.length === 0}
-	<p class="muted">None.</p>
-{/if}
-<!-- Numbered straight through the sections, the way cooking mode counts them. -->
-<div class="all-steps">
-	{#each stepRuns as run, r (r)}
-		{#if run.group}<h3>{run.group}</h3>{/if}
-		<ol class="steps">
-			{#each run.items as step (step.id)}
-				<li>{step.text}</li>
+	</section>
+	<section>
+		<h2>Steps</h2>
+		{#if version.steps.length === 0}
+			<p class="muted">None.</p>
+		{/if}
+		<!-- Numbered straight through the sections, the way cooking mode counts them. -->
+		<div class="all-steps">
+			{#each stepRuns as run, r (r)}
+				{#if run.group}<h3>{run.group}</h3>{/if}
+				<ol class="steps">
+					{#each run.items as step (step.id)}
+						<li>{step.text}</li>
+					{/each}
+				</ol>
 			{/each}
-		</ol>
-	{/each}
+		</div>
+	</section>
 </div>
 
 {#if version.notes}
@@ -298,5 +303,20 @@
 	.source {
 		font-size: 0.9rem;
 		overflow-wrap: anywhere;
+	}
+
+	.spread, .spread section { display: contents; }
+	@media (min-width: 1024px) {
+		:global(main.wide) .spread {
+			display: grid;
+			grid-template-columns: minmax(360px, 42%) minmax(0, 1fr);
+			gap: 5%;
+			margin-top: 30px;
+			border-top: 1px solid var(--border);
+		}
+		:global(main.wide) .spread section { display: block; min-width: 0; }
+		:global(main.wide) .spread h2 { font: normal 28px Georgia, serif; }
+		:global(main.wide) .spread .section-head { flex-wrap: wrap; }
+		:global(main.wide) .spread .steps { font-size: 1.08rem; line-height: 1.7; }
 	}
 </style>

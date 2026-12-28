@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 200 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="shadeRB" x2="95%" y2="35%">
+<stop stop-color="#fff5c6" stop-opacity=".4"/>
+<stop offset=".45" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#390e13" stop-opacity=".33"/>
+</linearGradient>
+<filter id="grainRB">
+<feTurbulence baseFrequency=".58" numOctaves="3" stitchTiles="stitch"/>
+</filter>
+</defs>
+<rect width="200" height="150" fill="#c8d6ca"/>
+<ellipse cx="104" cy="111" rx="60" ry="7" fill="#613418" opacity=".14"/>
+<g transform="translate(85 77) rotate(-12) scale(1.04)">
+<path d="M-9 -38C-20 -34 -13 -21 -31 2C-54 52 51 57 33 4C16 -20 20 -46 -9 -38Z" fill="#bcc046"/>
+<path d="M-9 -38C-20 -34 -13 -21 -31 2C-54 52 51 57 33 4C16 -20 20 -46 -9 -38Z" fill="url(#shadeRB)"/>
+<g transform="translate(0 -32)">
+<path d="M0 0Q15 -32 51 -17Q28 9 0 0" fill="#394f29"/>
+<path d="M1 0L42 -15" stroke="#9aa365" fill="none"/>
+</g>
+</g>
+<g transform="translate(131 89) rotate(24) scale(0.7)">
+<path d="M-9 -38C-20 -34 -13 -21 -31 2C-54 52 51 57 33 4C16 -20 20 -46 -9 -38Z" fill="#bcc046"/>
+<path d="M-9 -38C-20 -34 -13 -21 -31 2C-54 52 51 57 33 4C16 -20 20 -46 -9 -38Z" fill="url(#shadeRB)"/>
+<g transform="translate(0 -32)">
+<path d="M0 0Q15 -32 51 -17Q28 9 0 0" fill="#394f29"/>
+<path d="M1 0L42 -15" stroke="#9aa365" fill="none"/>
+</g>
+</g>
+<rect width="200" height="150" filter="url(#grainRB)" opacity=".23"/>
+</svg>
