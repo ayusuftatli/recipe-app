@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asUrl, describeDraft, extractImageUrl, extractJsonLdRecipe, finalizeDraft, htmlToText, parseModelJson } from './import';
+import { asUrl, describeDraft, extractImageUrl, extractJsonLdRecipe, finalizeDraft, htmlToText, minimumStatedServings, parseModelJson } from './import';
 import type { RecipeDraft } from './schema';
 
 const UUID = /^[0-9a-f-]{36}$/;
@@ -7,6 +7,26 @@ const UUID = /^[0-9a-f-]{36}$/;
 function draft(over: Partial<RecipeDraft> = {}): RecipeDraft {
 	return { title: 'Soup', servings: 2, yield_g: null, ingredients: [], steps: [], ...over };
 }
+
+describe('minimumStatedServings', () => {
+	it.each([
+		['Serves 4–6', 4],
+		['2 to 3 portions', 2],
+		['Servings: 6-4', 4],
+		['Für 4 bis 6 Personen', 4],
+		['Use 2-3 eggs and cook for 5–10 minutes', undefined]
+	])('reads %s', (source, expected) => {
+		expect(minimumStatedServings(source)).toBe(expected);
+	});
+
+	it('uses the recipe yield from a structured page', () => {
+		expect(minimumStatedServings('{"recipeYield":"3–5"}', 'json-ld')).toBe(3);
+		expect(minimumStatedServings('{"recipeYield":["2 to 4 servings"]}', 'json-ld')).toBe(2);
+		expect(minimumStatedServings('{"recipeYield":["12 cookies","3–5"]}', 'json-ld')).toBe(3);
+		expect(minimumStatedServings('{"recipeYield":"10 cookies"}', 'json-ld')).toBeUndefined();
+		expect(minimumStatedServings('{"recipeYield":12}', 'json-ld')).toBeUndefined();
+	});
+});
 
 describe('parseModelJson', () => {
 	it('parses plain JSON, fenced JSON and JSON surrounded by prose', () => {

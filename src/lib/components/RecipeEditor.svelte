@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import {
 		exactGrams,
@@ -8,6 +8,7 @@
 		newIngredientRow,
 		newStepRow,
 		parseNumber,
+		parseServings,
 		parseTags,
 		rowsToIngredients,
 		rowsToSteps,
@@ -27,12 +28,14 @@
 		allTags: string[];
 		/** Present when editing an existing recipe. */
 		recipeId?: string;
+		versionNumber?: number;
+		afterTitle?: Snippet;
 		photoPath?: string | null;
 		/** Photo used for an import; becomes the recipe photo unless the user clears it. */
 		initialPhoto?: File | null;
 	}
 
-	let { draft, tags, allTags, recipeId, photoPath = null, initialPhoto = null }: Props = $props();
+	let { draft, tags, allTags, recipeId, versionNumber, afterTitle, photoPath = null, initialPhoto = null }: Props = $props();
 
 	// The form owns its state from here on; props only seed it.
 	const seed = untrack(() => $state.snapshot(draft));
@@ -147,8 +150,8 @@
 		return row.name.trim() !== '' && (row.grams.trim() === '' || row.grams_estimated);
 	}
 
-	function optionalNumber(label: string, input: string, errs: string[]): number | null {
-		const n = parseNumber(input);
+	function optionalNumber(label: string, input: string, errs: string[], parse = parseNumber): number | null {
+		const n = parse(input);
 		if (n === undefined || (n !== null && n <= 0)) {
 			errs.push(`${label}: “${input}” is not a positive number`);
 			return null;
@@ -165,7 +168,7 @@
 
 		const candidate = {
 			title: title.trim(),
-			servings: optionalNumber('Servings', servings, errs),
+			servings: optionalNumber('Servings', servings, errs, parseServings),
 			yield_g: optionalNumber('Final weight', yieldG, errs),
 			ingredients,
 			steps: rowsToSteps($state.snapshot(stepRows)),
@@ -253,21 +256,23 @@
 	</button>
 {/snippet}
 
+<div class="field">
+	<label for="title">Title {#if versionNumber}<span class="badge">v{versionNumber}</span>{/if}</label>
+	<input id="title" type="text" form="recipe-editor" bind:value={title} required />
+</div>
+{@render afterTitle?.()}
+
 <form
+	id="recipe-editor"
 	onsubmit={(e) => {
 		e.preventDefault();
 		save();
 	}}
 >
-	<div class="field">
-		<label for="title">Title</label>
-		<input id="title" type="text" bind:value={title} required />
-	</div>
-
 	<div class="two">
 		<div class="field">
 			<label for="servings">Servings</label>
-			<input id="servings" type="text" inputmode="decimal" bind:value={servings} placeholder="e.g. 4" />
+			<input id="servings" type="text" bind:value={servings} placeholder="e.g. 4 or 4–6" />
 		</div>
 		<div class="field">
 			<label for="yield">Final weight (g)</label>
@@ -457,6 +462,9 @@
 <style>
 	.field {
 		margin: 12px 0;
+	}
+	#title {
+		scroll-margin-top: 96px;
 	}
 	.two {
 		display: grid;

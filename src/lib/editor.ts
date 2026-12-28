@@ -44,6 +44,13 @@ export function parseNumber(input: string): number | null | undefined {
 	return whole + Number(mixed[2]) / den;
 }
 
+/** A range describes the same batch, so use its smaller yield without scaling the ingredients. */
+export function parseServings(input: string): number | null | undefined {
+	const range = /^(\d+(?:[.,]\d+)?)\s*(?:[-–—]|to|bis)\s*(\d+(?:[.,]\d+)?)$/i.exec(input.trim());
+	if (!range) return parseNumber(input);
+	return Math.min(Number(range[1]!.replace(',', '.')), Number(range[2]!.replace(',', '.')));
+}
+
 function numToString(n: number | null): string {
 	return n === null ? '' : String(Math.round(n * 1000) / 1000);
 }

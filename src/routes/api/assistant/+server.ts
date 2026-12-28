@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
-import { asUrl, describeDraft, finalizeDraft } from '$lib/import';
+import { asUrl, describeDraft, finalizeDraft, minimumStatedServings } from '$lib/import';
 import { RecipeDraft } from '$lib/schema';
 import { FetchPageError, fetchImage, fetchRecipeSource } from '$lib/server/fetch-page';
 import { LlmError, runAssistant, type AssistantInput } from '$lib/server/llm';
@@ -76,6 +76,9 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 		if (!result.ok) return json(result satisfies AssistantResponse);
 
 		const draft = result.reply.draft ? finalizeDraft(result.reply.draft, current ?? null) : null;
+		if (draft && !current) {
+			draft.servings = minimumStatedServings(input.source?.content ?? message, input.source?.kind) ?? draft.servings;
+		}
 		const photo = draft ? await pagePhoto : undefined;
 		return json({
 			ok: true,

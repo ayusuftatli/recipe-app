@@ -3,6 +3,7 @@ import {
 	exactGrams,
 	ingredientsToRows,
 	parseNumber,
+	parseServings,
 	parseTags,
 	rowsToIngredients,
 	rowsToSteps,
@@ -11,6 +12,16 @@ import {
 	type IngredientRow
 } from './editor';
 import type { Ingredient } from './schema';
+
+describe('parseServings', () => {
+	it('accepts serving ranges without changing how ingredient quantities are parsed', () => {
+		expect(parseServings('4–6')).toBe(4);
+		expect(parseServings('6 to 4')).toBe(4);
+		expect(parseServings('2½')).toBe(2.5);
+		expect(parseServings('')).toBeNull();
+		expect(parseNumber('4–6')).toBeUndefined();
+	});
+});
 
 describe('parseNumber', () => {
 	it.each([

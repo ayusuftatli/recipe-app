@@ -1,8 +1,34 @@
-import { exactGrams } from './editor';
+import { exactGrams, parseServings } from './editor';
 import type { RecipeDraft } from './schema';
 import { uuid } from './uuid';
 
 export const MAX_SOURCE_CHARS = 15_000;
+
+/** Only recognise explicitly labelled portions, never ingredient amounts or cooking times. */
+export function minimumStatedServings(content: string, kind: 'text' | 'json-ld' = 'text'): number | undefined {
+	if (kind === 'json-ld') {
+		try {
+			const yieldValue = JSON.parse(content)?.recipeYield;
+			const yields = Array.isArray(yieldValue) ? yieldValue : [yieldValue];
+			for (const text of yields) {
+				if (typeof text !== 'string') continue;
+				// A bare range is common in recipeYield. Leave single counts to the assistant
+				// because a yield in pieces (e.g. 12 muffins) can differ from servings.
+				const servings = minimumStatedServings(text)
+					?? (/^\s*\d+\s*(?:[-–—]|to|bis)\s*\d+\s*$/i.test(text) ? parseServings(text) : undefined);
+				if (servings && Number.isFinite(servings)) return servings;
+			}
+			return undefined;
+		} catch {
+			// A long JSON-LD source can be truncated. Keep the assistant’s result.
+			return undefined;
+		}
+	}
+	const match = /\b(?:serves|servings?|portions?|portionen|für)\s*:?\s*(\d+\s*(?:[-–—]|to|bis)\s*\d+)\b/i.exec(content)
+		?? /\b(\d+\s*(?:[-–—]|to|bis)\s*\d+)\s*(?:servings?|portions?|portionen|people|personen|kişilik)\b/i.exec(content);
+	const value = match && parseServings(match[1]!);
+	return value && Number.isFinite(value) ? value : undefined;
+}
 
 /** Parses model output that should be JSON, tolerating ```json fences or stray prose around it. */
 export function parseModelJson(text: string): unknown {

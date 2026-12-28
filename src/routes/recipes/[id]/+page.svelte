@@ -40,7 +40,10 @@
 	<p class="card archived">This recipe is archived.</p>
 {/if}
 
-<h1>{recipe.current.title}</h1>
+<h1>
+	{recipe.current.title}
+	<a class="icon-btn" href="/recipes/{recipe.id}/edit#title" aria-label="Edit title"><Icon name="edit" size={18} /></a>
+</h1>
 <div class="row meta">
 	{#each recipe.tags as t (t)}
 		<a class="chip" href="/?tag={encodeURIComponent(t)}">{t}</a>

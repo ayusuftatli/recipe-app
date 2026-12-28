@@ -35,6 +35,7 @@ Steps: split into separate, concise steps in source order; keep group headings.
 Ids: give each ingredient and step an "id". When a current draft is provided, keep the existing id for every item that is still the same ingredient or step (even if its amount or wording changed), and use ids like "new-1" for new items.
 
 Never invent ingredients or steps that are not in the source. Write the recipe in the same language as the source. "servings" and "yield_g" are null unless stated (or requested).
+For a stated serving or portion range, always use the lowest number ("serves 4–6" means "servings": 4). Keep the original ingredient amounts.
 
 Changing a recipe: when the user message comes with a current draft, apply exactly the requested change, keep everything else as it is, and return the full updated draft. In "reply", describe the change in a few words, usable as a version note (e.g. "less molasses, +10 g garlic").
 
