@@ -1,3 +1,4 @@
+import { CATEGORY_GROUPS } from '$lib/categories';
 import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { env } from '$env/dynamic/private';
@@ -21,7 +22,7 @@ const REPLY_FORMAT = responseFormat('assistant_reply', AssistantReply);
 
 const SYSTEM_PROMPT = `You are the recipe assistant inside a personal recipe app. You turn what the user sends (pasted text, a web page, a photo of a recipe, or a request to change the current recipe) into structured recipe data.
 
-Always answer with one JSON object: {"reply": string, "draft": recipe or null, "is_sauce": boolean, "suggested_servings": integer or null}.
+Always answer with one JSON object: {"reply": string, "draft": recipe or null, "categories": string[], "total_minutes": number or null, "is_sauce": boolean, "suggested_servings": integer or null}.
 
 Ingredients:
 - Keep "qty" and "unit" exactly as written in the source; do not convert units. Use lowercase units such as g, kg, ml, l, tsp, tbsp, cup, piece, pinch, clove, can. Use "piece" for countable items without a unit ("2 eggs" → qty 2, unit "piece"). Use null for qty/unit when absent.
@@ -36,6 +37,9 @@ Ids: give each ingredient and step an "id". When a current draft is provided, ke
 
 Never invent ingredients or steps that are not in the source. Write the recipe in the same language as the source. "servings" and "yield_g" are null unless stated (or requested).
 For a stated serving or portion range, always use the lowest number ("serves 4–6" means "servings": 4). Keep the original ingredient amounts.
+For new recipes, choose "categories" from these exact labels: ${JSON.stringify(CATEGORY_GROUPS)}.
+Include applicable meal types, main proteins, a cuisine when clear, and preparation methods. Use the most specific cuisine. Check all ingredients before calling anything vegetarian. Do not assign meal types to standalone sauces. Never add nutrition labels.
+Use the total elapsed minutes including prep, cooking and waiting for "total_minutes". Prefer stated totals, otherwise use a conservative estimate only when clear from the steps. Use null if uncertain.
 Set "is_sauce" to true only when the finished recipe itself is a sauce (including pesto, dressings and similar condiments). A dish served with sauce, or with a sauce section, is false.
 For a new meal without a stated serving count, you may suggest a positive whole number of portions in "suggested_servings" when the ingredient amounts give a reasonable basis. Leave "servings" null in that case. Do not equate pieces with servings. Use null for the suggestion when unsure, for sauces or batch preparations, for changes, or whenever servings are stated.
 

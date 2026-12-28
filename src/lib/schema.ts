@@ -76,6 +76,8 @@ export const AssistantReply = z.object({
 	draft: RecipeDraft.nullable(),
 	// Import hints are separate from the versioned content.
 	is_sauce: z.boolean().optional(),
+	categories: z.array(z.string()).nullish(),
+	total_minutes: z.number().positive().nullish(),
 	suggested_servings: z.number().int().positive().max(1000).nullish()
 });
 export type AssistantReply = z.infer<typeof AssistantReply>;

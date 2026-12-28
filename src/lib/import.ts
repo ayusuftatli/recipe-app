@@ -1,3 +1,4 @@
+import { CATEGORIES, TIME_TAGS } from './categories';
 import { exactGrams, parseServings } from './editor';
 import type { AssistantReply, RecipeDraft } from './schema';
 import { sauceTitle } from './tags';
@@ -9,10 +10,21 @@ export const MAX_SOURCE_CHARS = 15_000;
 /** Only offer an estimate for a meal still missing servings after source parsing. */
 export function importHints(draft: RecipeDraft, reply: AssistantReply): ImportHints {
 	const detected = sauceTitle(draft.title);
+	const sauce = detected || reply.is_sauce;
+	const tags = new Set<string>();
+	if (reply.is_sauce && !detected) tags.add('sauce');
+	for (const value of reply.categories ?? []) {
+		const tag = value.trim().toLowerCase();
+		if (sauce && ['breakfast', 'lunch', 'dinner'].includes(tag)) continue;
+		if (CATEGORIES.includes(tag) && tags.size < 12) tags.add(tag);
+	}
+	if (reply.total_minutes && reply.total_minutes < 30) {
+		if (reply.total_minutes < 15) tags.add(TIME_TAGS[0]!);
+		tags.add(TIME_TAGS[1]!);
+	}
 	return {
-		// Title-based tags already follow renames. Only seed the editable field for other sauces.
-		tags: !detected && reply.is_sauce ? ['sauce'] : [],
-		suggestedServings: !detected && !reply.is_sauce && draft.servings === null ? reply.suggested_servings ?? null : null
+		tags: [...tags],
+		suggestedServings: !sauce && draft.servings === null ? reply.suggested_servings ?? null : null
 	};
 }
 

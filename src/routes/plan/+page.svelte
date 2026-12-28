@@ -90,6 +90,7 @@
 	}
 
 	const desktop = new MediaQuery('(min-width: 1024px)');
+	let includeSauces = $state(false);
 	let library = $state<RecipeSummary[]>([]);
 	let selected = $state<RecipeSummary | null>(null);
 	let dragged = $state<PlanEntry | RecipeSummary | null>(null);
@@ -263,8 +264,12 @@
 	<p class="muted" aria-live="polite">
 		{selected ? `Select Add on a day for ${selected.title}.` : 'Drag a recipe onto a day, or select it and choose Add.'}
 	</p>
+	{#if library.some((r) => r.tags.includes('sauce'))}
+		<button class="chip" class:active={includeSauces} aria-pressed={includeSauces}
+			onclick={() => { includeSauces = !includeSauces; if (selected?.tags.includes('sauce')) selected = null; }}>Include sauces</button>
+	{/if}
 	<div class="library">
-		{#each library as recipe (recipe.id)}
+		{#each library.filter((r) => includeSauces || !r.tags.includes('sauce')) as recipe (recipe.id)}
 			<button type="button" disabled={busy} draggable={!busy} aria-pressed={selected?.id === recipe.id}
 				ondragstart={(e) => drag(e, recipe)} ondragend={clearDrag}
 				onclick={() => (selected = selected?.id === recipe.id ? null : recipe)}>

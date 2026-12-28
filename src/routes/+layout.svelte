@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { navigating, page } from '$app/state';
-	import { collectionHref } from '$lib/collection';
+	import { collectionHref, selectedTags, toggleTag } from '$lib/collection';
 	import Icon from '$lib/components/Icon.svelte';
 	import TabBar from '$lib/components/TabBar.svelte';
 	import { syncOffline } from '$lib/offline';
@@ -21,6 +21,8 @@
 		{ route: '/groceries', href: '/groceries', label: 'Groceries', icon: 'cart' }
 	] as const;
 	const addRecipe = { href: '/recipes/new', label: 'Add recipe', icon: 'plus' } as const;
+	const activeTags = $derived(selectedTags(page.url.searchParams));
+	const chapterHref = (tag?: string) => collectionHref({ q: page.url.searchParams.get('q') ?? '', tag: tag ? toggleTag(activeTags, tag) : [] });
 	const chapters = $derived((path === '/' ? page.data.tags ?? [] : []) as string[]);
 	const split = $derived(page.route.id === '/recipes/[id]' && !page.error && !!page.data.collection);
 	const tabbed = $derived(!page.error && TABS.some((t) => t.route === page.route.id));
@@ -110,9 +112,9 @@
 			{#if chapters.length}
 				<nav aria-label="Chapters" class="chapters">
 					<div class="eyebrow">Chapters</div>
-					<a href="/" aria-current={!page.url.searchParams.get('tag') ? 'true' : undefined}>All</a>
+					<a href={chapterHref()} aria-current={!activeTags.length ? 'true' : undefined}>All</a>
 					{#each chapters as tag}
-						<a href="/?tag={encodeURIComponent(tag)}" aria-current={page.url.searchParams.get('tag') === tag ? 'true' : undefined}>{tag}</a>
+						<a href={chapterHref(tag)} aria-current={activeTags.includes(tag) ? 'true' : undefined}>{tag}</a>
 					{/each}
 				</nav>
 			{/if}

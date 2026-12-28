@@ -1,3 +1,4 @@
+import { selectedTags } from '$lib/collection';
 import { json } from '@sveltejs/kit';
 import { SaveRecipeRequest } from '$lib/schema';
 import { readBody } from '$lib/server/http';
@@ -9,7 +10,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	return json(
 		await listRecipes({
 			q: url.searchParams.get('q') ?? undefined,
-			tag: url.searchParams.get('tag') ?? undefined,
+			tag: selectedTags(url.searchParams),
 			archived: url.searchParams.get('archived') === '1'
 		})
 	);

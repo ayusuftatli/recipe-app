@@ -1,10 +1,10 @@
 import type { RecipeDetail } from './types';
-import { matchesQuery } from './collection';
+import { matchesQuery, matchesTags } from './collection';
 export { tagsOf } from './tags';
 
-export function filterRecipes(recipes: RecipeDetail[], q: string, tag: string): RecipeDetail[] {
+export function filterRecipes(recipes: RecipeDetail[], q: string, tag: string[]): RecipeDetail[] {
 	const needle = q.trim().toLowerCase();
-	return recipes.filter((r) => (!tag || r.tags.includes(tag)) && matchesQuery(r.current, needle));
+	return recipes.filter((r) => matchesTags(r.tags, tag) && matchesQuery(r.current, needle));
 }
 
 export const OFFLINE_PATH = '/offline';

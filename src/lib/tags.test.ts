@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { recipeTags, sauceTitle, tagCaption, tagsOf, type TagSource } from './tags';
 
-const food = { kcal: 400, protein_g: 0, carbs_g: 0, fat_g: 0 };
+const food = { kcal: 400, protein_g: 0, carbs_g: 35, fat_g: 0 };
 const ingredient = { id: 'a', qty: 200, unit: 'g', name: 'flour', grams: 200, grams_estimated: false, food_id: 'a' };
 const meal: TagSource = { title: 'Pancakes', servings: 2, yield_g: 500, ingredients: [ingredient] };
 
@@ -53,4 +53,12 @@ describe('sauces', () => {
 		expect(recipeTags({ ...meal, title: 'Hot sauce' }, ['sauce'], { a: food }).tags).toEqual(['≤400 kcal/serving', 'sauce']);
 		expect(recipeTags({ ...meal, servings: null }, ['sauce'], {}).tags).toEqual(['sauce']);
 	});
+});
+
+it('calculates nutrition tags from serving macros and withholds low carb for incomplete counts', () => {
+	const a = { ...food, protein_g: 25, carbs_g: 20 };
+	expect(recipeTags(meal, [], { a }).tags).toEqual(['≤400 kcal/serving', 'high protein', 'low carb']);
+	const partial = { ...meal, ingredients: [ingredient, { ...ingredient, id: 'b', grams: null }] };
+	expect(recipeTags(partial, [], { a }).tags).toEqual(['≤400 kcal/serving', 'high protein']);
+	expect(recipeTags(meal, ['low carb'], { a: { ...a, carbs_g: 21, protein_g: 24 } }).tags).toEqual(['≤400 kcal/serving']);
 });

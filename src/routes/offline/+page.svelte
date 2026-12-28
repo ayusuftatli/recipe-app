@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TagFilters from '$lib/components/TagFilters.svelte';
 	import { onMount } from 'svelte';
 	import GroceryList from '$lib/components/GroceryList.svelte';
 	import GroceryRangeChips from '$lib/components/GroceryRangeChips.svelte';
@@ -26,7 +27,7 @@
 	let thumbs = $state<Record<string, string>>({});
 	let status = $state<'loading' | 'ready' | 'failed'>('loading');
 	let q = $state('');
-	let tag = $state('');
+	let tag = $state<string[]>([]);
 	/** The open recipe, or the plan or grocery view; lives in the URL hash so Back returns to the list. */
 	let id = $state('');
 
@@ -181,14 +182,7 @@
 		<Icon name="search" />
 		<input type="search" placeholder="Search title or ingredient" bind:value={q} aria-label="Search" />
 	</div>
-	{#if tags.length}
-		<div class="chips">
-			<button type="button" class="chip" class:active={!tag} onclick={() => (tag = '')}>All</button>
-			{#each tags as t (t)}
-				<button type="button" class="chip" class:active={tag === t} onclick={() => (tag = tag === t ? '' : t)}>{t}</button>
-			{/each}
-		</div>
-	{/if}
+	<TagFilters {tags} selected={tag} change={(next) => (tag = next)} />
 	{#if shown.length === 0}
 		<p class="muted empty">No recipes match.</p>
 	{:else}
@@ -229,20 +223,6 @@
 		min-height: 48px;
 		padding-left: 44px;
 		border-radius: 12px;
-	}
-	.chips {
-		display: flex;
-		flex-wrap: wrap;
-		max-height: 140px;
-		gap: 8px;
-		overflow-x: auto;
-		margin: 0 -16px;
-		padding: 12px 16px 4px;
-		scrollbar-width: none;
-	}
-	.chips .chip {
-		min-height: 36px;
-		cursor: pointer;
 	}
 	.grid {
 		list-style: none;

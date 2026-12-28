@@ -4,7 +4,8 @@ import type { Nutrients, RecipeDraft } from './schema';
 const LOW = '≤400 kcal/serving';
 const MEDIUM = '401–599 kcal/serving';
 const HIGH = '600+ kcal/serving';
-const BANDS = [LOW, MEDIUM, HIGH];
+export const BANDS = [LOW, MEDIUM, HIGH];
+export const NUTRITION_TAGS = [...BANDS, 'high protein', 'low carb'];
 export const NEEDS_SERVINGS = 'needs servings';
 
 /** A conservative fallback for existing recipes and manual entry. Never look at
@@ -34,6 +35,9 @@ export function recipeTags(recipe: TagSource, manual: string[], nutrients: Recor
 			const kcal = Math.round(perServing.kcal);
 			tags.push(kcal <= 400 ? LOW : kcal >= 600 ? HIGH : MEDIUM);
 			partialCalories = missing.length > 0;
+			// Missing foods can only increase protein, but could invalidate a low carb label.
+			if (perServing.protein_g >= 25) tags.push('high protein');
+			if (!partialCalories && kcal > 0 && perServing.carbs_g <= 20) tags.push('low carb');
 		}
 	}
 	if (sauce) tags.push('sauce');
@@ -45,7 +49,7 @@ export function recipeTags(recipe: TagSource, manual: string[], nutrients: Recor
 }
 
 export function isCalculatedTag(tag: string): boolean {
-	return BANDS.includes(tag) || tag === NEEDS_SERVINGS;
+	return NUTRITION_TAGS.includes(tag) || tag === NEEDS_SERVINGS;
 }
 
 export function tagLabel(tag: string, partialCalories = false): string {
@@ -58,6 +62,6 @@ export function tagCaption(tags: string[], partialCalories = false): string {
 
 export function tagsOf(recipes: { tags: string[] }[]): string[] {
 	const tags = new Set(recipes.flatMap((r) => r.tags));
-	const first = [...BANDS, 'sauce', NEEDS_SERVINGS].filter((tag) => tags.delete(tag));
+	const first = [...NUTRITION_TAGS, 'sauce', NEEDS_SERVINGS].filter((tag) => tags.delete(tag));
 	return [...first, ...[...tags].sort()];
 }

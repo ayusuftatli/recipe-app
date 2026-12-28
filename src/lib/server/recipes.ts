@@ -1,6 +1,6 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { nutrientsByFood } from '$lib/nutrition';
-import { matchesQuery } from '$lib/collection';
+import { matchesQuery, matchesTags } from '$lib/collection';
 import { isCalculatedTag, recipeTags, tagsOf, type TagSource } from '$lib/tags';
 import { getFoods } from './foods';
 import { db } from './db';
@@ -48,7 +48,7 @@ function uniqueTags(tags: string[]): string[] {
 
 export interface ListOptions {
 	q?: string;
-	tag?: string;
+	tag?: string[];
 	archived?: boolean;
 }
 
@@ -58,7 +58,7 @@ async function nutrientsFor(versions: TagSource[]) {
 	return nutrientsByFood(await getFoods(ids));
 }
 
-export async function recipeCollection({ q, tag, archived = false }: ListOptions = {}) {
+export async function recipeCollection({ q, tag = [], archived = false }: ListOptions = {}) {
 	const rows = await db
 		.select({
 			id: recipes.id,
@@ -84,7 +84,7 @@ export async function recipeCollection({ q, tag, archived = false }: ListOptions
 	const labels = [];
 	for (const v of versions) {
 		const display = recipeTags(v, parseTags(v.tags), nutrients);
-		if ((!tag || display.tags.includes(tag)) && matchesQuery(v, needle)) {
+		if (matchesTags(display.tags, tag) && matchesQuery(v, needle)) {
 			const { id, title, photo_path, archived, version_number, updated_at } = v;
 			results.push({ id, title, photo_path, archived, version_number, updated_at, ...display });
 		}

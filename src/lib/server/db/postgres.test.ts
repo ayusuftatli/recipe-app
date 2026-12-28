@@ -50,7 +50,7 @@ test.skipIf(!process.env.TEST_POSTGRES_URL)('SQLite cutover, restart, concurrent
 
 			const draft = { title: '100% Lime', servings: 1.5, yield_g: null, ingredients: [], steps: [] };
 			const id = await createRecipe(draft, ['citrus']);
-			expect(await listRecipes({ q: '% lime', tag: 'citrus' })).toMatchObject([{ id }]);
+			expect(await listRecipes({ q: '% lime', tag: ['citrus'] })).toMatchObject([{ id }]);
 			const saves = await Promise.all(Array.from({ length: 10 }, (_, i) =>
 				saveRecipe(id, { ...draft, title: 'Edit ' + i }, [])
 			));
@@ -67,16 +67,16 @@ test.skipIf(!process.env.TEST_POSTGRES_URL)('SQLite cutover, restart, concurrent
 			const meal = { ...draft, title: 'Pancakes', ingredients, servings: null };
 			const mealId = await createRecipe(meal, ['breakfast']);
 			await createRecipe({ ...draft, title: 'Garlic sauce', servings: null }, []);
-			expect(await listRecipes({ tag: 'sauce' })).toMatchObject([{ title: 'Garlic sauce' }]);
-			expect(await listRecipes({ tag: 'needs servings' })).toMatchObject([{ id: mealId }]);
+			expect(await listRecipes({ tag: ['sauce'] })).toMatchObject([{ title: 'Garlic sauce' }]);
+			expect(await listRecipes({ tag: ['needs servings'] })).toMatchObject([{ id: mealId }]);
 			await saveRecipe(mealId, { ...meal, servings: 2 }, ['breakfast']);
-			const filtered = await recipeCollection({ tag: '≤400 kcal/serving', q: 'FLOUR' });
+			const filtered = await recipeCollection({ tag: ['≤400 kcal/serving'], q: 'FLOUR' });
 			expect(filtered.recipes).toMatchObject([{ id: mealId, tags: ['≤400 kcal/serving', 'breakfast'] }]);
 			expect(filtered.tags).toContain('sauce');
 			expect((await getRecipe(mealId))?.tags).toEqual(['breakfast']);
 			expect((await listCurrentRecipes()).find((r) => r.id === mealId)?.tags).toEqual(filtered.recipes[0]?.tags);
 			await restoreVersion(mealId, 1);
-			expect(await listRecipes({ tag: '≤400 kcal/serving' })).toEqual([]);
+			expect(await listRecipes({ tag: ['≤400 kcal/serving'] })).toEqual([]);
 			await expect(db.$client`UPDATE recipe_versions SET title = 'changed'`).rejects.toThrow(/immutable/);
 		} finally {
 			await db.$client.end();

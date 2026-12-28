@@ -36,19 +36,19 @@ const ids = (list: RecipeDetail[]) => list.map((r) => r.id);
 
 describe('filterRecipes', () => {
 	it('returns everything for an empty query and no tag', () => {
-		expect(ids(filterRecipes(all, '  ', ''))).toEqual(['a', 'b', 'c']);
+		expect(ids(filterRecipes(all, '  ', []))).toEqual(['a', 'b', 'c']);
 	});
 	it('matches title and ingredient names, ignoring case', () => {
-		expect(ids(filterRecipes(all, 'hUM', ''))).toEqual(['a']);
-		expect(ids(filterRecipes(all, 'tahini', ''))).toEqual(['a']);
-		expect(ids(filterRecipes(all, 'lemon', ''))).toEqual(['b']);
-		expect(ids(filterRecipes(all, 'zzz', ''))).toEqual([]);
+		expect(ids(filterRecipes(all, 'hUM', []))).toEqual(['a']);
+		expect(ids(filterRecipes(all, 'tahini', []))).toEqual(['a']);
+		expect(ids(filterRecipes(all, 'lemon', []))).toEqual(['b']);
+		expect(ids(filterRecipes(all, 'zzz', []))).toEqual([]);
 	});
 	it('filters by exact tag, combined with the query', () => {
-		expect(ids(filterRecipes(all, '', 'vegan'))).toEqual(['a']);
-		expect(ids(filterRecipes(all, '', 'veg'))).toEqual([]);
-		expect(ids(filterRecipes(all, 'rice', 'dip'))).toEqual([]);
-		expect(ids(filterRecipes(all, 'rice', 'side'))).toEqual(['b']);
+		expect(ids(filterRecipes(all, '', ['vegan']))).toEqual(['a']);
+		expect(ids(filterRecipes(all, '', ['veg']))).toEqual([]);
+		expect(ids(filterRecipes(all, 'rice', ['dip']))).toEqual([]);
+		expect(ids(filterRecipes(all, 'rice', ['side']))).toEqual(['b']);
 	});
 });
 

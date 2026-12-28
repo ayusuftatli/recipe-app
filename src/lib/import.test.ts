@@ -196,3 +196,11 @@ describe('htmlToText', () => {
 		expect(htmlToText('<p>' + 'a'.repeat(20000) + '</p>').length).toBe(15000);
 	});
 });
+
+it('keeps only supported categories, derives time bands and ignores model nutrition claims', () => {
+	const reply = { draft: draft(), reply: '', categories: ['Chicken', 'chicken', 'dinner', 'low carb', 'high protein', 'other'] };
+	expect(importHints(draft(), { ...reply, total_minutes: 14 }).tags).toEqual(['chicken', 'dinner', 'under 15 min', 'under 30 min']);
+	expect(importHints(draft(), { ...reply, total_minutes: 15 }).tags).toEqual(['chicken', 'dinner', 'under 30 min']);
+	expect(importHints(draft(), { ...reply, total_minutes: 30 }).tags).toEqual(['chicken', 'dinner']);
+	expect(importHints(draft(), { ...reply, is_sauce: true }).tags).not.toContain('dinner');
+});

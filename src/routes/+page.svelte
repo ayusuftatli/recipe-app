@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TagFilters from '$lib/components/TagFilters.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { onMount } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
@@ -27,7 +28,7 @@
 	// Cancel the debounce as soon as the user follows a link, before the next page loads.
 	beforeNavigate(() => clearTimeout(timer));
 
-	const filtered = $derived(Boolean(data.q || data.tag));
+	const filtered = $derived(Boolean(data.q || data.tag.length));
 
 	function onSearch(e: Event) {
 		const q = (e.currentTarget as HTMLInputElement).value;
@@ -42,14 +43,14 @@
 
 <div class="collection">
 	<div class="eyebrow">My cookbook</div>
-	<h1>{data.tag || 'All recipes'}</h1>
+	<h1>{data.tag.length === 0 ? 'All recipes' : data.tag.length === 1 ? data.tag[0] : 'Filtered recipes'}</h1>
 </div>
 
 <div class="toolbar">
 	<form class="search" method="GET" action="/" onsubmit={(e) => e.preventDefault()}>
 		<Icon name="search" />
 		<input type="search" name="q" placeholder={narrow.current ? 'Search recipes' : 'Search title or ingredient'} value={data.q} oninput={onSearch} aria-label="Search" />
-		{#if data.tag}<input type="hidden" name="tag" value={data.tag} />{/if}
+		{#each data.tag as t}<input type="hidden" name="tag" value={t} />{/each}
 	</form>
 	<div class="views" role="group" aria-label="Recipe layout">
 		<button aria-label="Grid" aria-pressed={!list} onclick={() => setList(false)}><Icon name="grid" size={17} /> <span>Grid</span></button>
@@ -57,14 +58,8 @@
 	</div>
 </div>
 
-{#if data.tags.length}
-	<div class="chips">
-		<a class="chip" class:active={!data.tag} href={collectionHref({ q: data.q, tag: '' })}>All</a>
-		{#each data.tags as t (t)}
-			<a class="chip" class:active={data.tag === t} href={collectionHref({ q: data.q, tag: data.tag === t ? '' : t })}>{t}</a>
-		{/each}
-	</div>
-{/if}
+<TagFilters tags={data.tags} selected={data.tag}
+	change={(tag) => goto(collectionHref({ q: data.q, tag }), { noScroll: true, keepFocus: true })} />
 
 {#if data.recipes.length === 0}
 	{#if filtered}
@@ -102,17 +97,6 @@
 		min-height: 48px;
 		padding-left: 44px;
 		border-radius: 9px;
-	}
-	.chips {
-		display: flex;
-		gap: 8px;
-		overflow-x: auto;
-		margin: 0 -16px;
-		padding: 12px 16px 4px;
-		scrollbar-width: none;
-	}
-	.chips .chip {
-		min-height: 36px;
 	}
 	.count {
 		margin: 10px 0 8px;
@@ -160,12 +144,11 @@
 		border-radius: 8px;
 		font-size: .94rem;
 	}
-	.views button[aria-pressed='true'], .chips .chip.active {
+	.views button[aria-pressed='true'] {
 		background: var(--text);
 		color: var(--bg);
 		border-color: var(--text);
 	}
-	.chips { flex-wrap: wrap; padding-top: 18px; }
 	.count { margin: 16px 0 14px; }
 	.grid { gap: 30px clamp(16px, 1.6vw, 28px); }
 	.grid.list { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -179,8 +162,6 @@
 		.search { min-width: 0; }
 		.search input[type='search'] { padding-left: 37px; }
 		.search :global(.icon) { left: 10px; }
-		.chips { padding-top: 12px; max-height: 146px; }
-		.chips .chip { font-size: .88rem; min-height: 38px; }
 		.count { font-size: .82rem; margin: 10px 0 12px; }
 		.grid { gap: 22px 14px; }
 	}

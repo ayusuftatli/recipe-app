@@ -43,6 +43,14 @@ sauces can stay unportioned. Common sauce titles get the **sauce** tag
 automatically, and the assistant can add it to the editable tags for other
 sauces. You can also add it by hand.
 
+On new imports the assistant suggests editable meal, protein, cuisine, method
+and time tags. Time includes preparation and waiting and may be estimated.
+High protein means at least 25 g per serving. Low carb means at most 20 g
+per serving and requires complete ingredient matches. Use **Add filter** to
+combine tags. Every selected tag must match. Choosing another calorie range
+replaces the first one. Sauces stay in the cookbook and are excluded by default
+from nutrition and main meal filters and the meal planner's suggestions.
+
 The **meal plan** is a week of days: put a recipe on a day from the week view
 or from the recipe ("Add to plan"), with the servings to cook. The **grocery
 list** is computed from the plan, never stored: every ingredient of every

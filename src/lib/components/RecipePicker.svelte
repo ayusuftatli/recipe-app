@@ -21,9 +21,11 @@
 		error?: string;
 	} = $props();
 
+	let includeSauces = $state(false);
 	let recipes = $state<RecipeSummary[]>([]);
 	let status = $state<'loading' | 'ready' | 'failed'>('loading');
 	let q = $state('');
+	const visible = $derived(recipes.filter((r) => includeSauces || q.trim() || !r.tags.includes('sauce')));
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	// Answers can arrive out of order while typing; only the latest search counts.
 	let latest = 0;
@@ -57,17 +59,21 @@
 		<Icon name="search" />
 		<input type="search" placeholder="Search title or ingredient" bind:value={q} oninput={onInput} aria-label="Search recipes" />
 	</div>
+	{#if !q.trim() && recipes.some((r) => r.tags.includes('sauce'))}
+		<button class="chip" class:active={includeSauces} aria-pressed={includeSauces}
+			onclick={() => (includeSauces = !includeSauces)}>Include sauces</button>
+	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 	{#if status === 'loading'}
 		<p class="muted">Loading recipes…</p>
 	{:else if status === 'failed'}
 		<p class="error">The recipes could not be loaded. Are you online?</p>
-	{:else if recipes.length === 0}
-		<p class="muted">{q.trim() ? 'No recipes match.' : 'No recipes yet.'}</p>
+	{:else if visible.length === 0}
+		<p class="muted">{q.trim() ? 'No recipes match.' : 'No meals to show.'}</p>
 	{:else}
 		<ul>
-			{#each recipes as r (r.id)}
+			{#each visible as r (r.id)}
 				<li>
 					<button type="button" disabled={busy} onclick={() => onPick(r)}>
 						<RecipeThumb title={r.title} photo={r.photo_path} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import TagFilters from '$lib/components/TagFilters.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { collectionHref, type Filters } from '$lib/collection';
@@ -41,14 +42,8 @@
 			<input type="search" placeholder="Search title or ingredient" aria-label="Search recipes"
 				value={collection.q} oninput={(e) => search(e.currentTarget.value)} />
 		</label>
+		<TagFilters compact tags={collection.tags} selected={collection.tag} change={(tag) => filter({ q: collection.q, tag })} />
 		<div class="summary">
-			<select aria-label="Filter by tag" value={collection.tag}
-				onchange={(e) => filter({ q: collection.q, tag: e.currentTarget.value })}>
-				<option value="">All recipes</option>
-				{#each collection.tags as tag}
-					<option value={tag}>{tag}</option>
-				{/each}
-			</select>
 			<span class="muted" aria-live="polite">{collection.recipes.length} {collection.recipes.length === 1 ? 'recipe' : 'recipes'}</span>
 		</div>
 	</div>
@@ -85,7 +80,6 @@
 		.search :global(svg) { position: absolute; top: 13px; left: 10px; }
 		.search input { padding-left: 34px; font-size: .88rem; }
 		.summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .82rem; }
-		.summary select { min-width: 0; width: auto; max-width: 62%; min-height: 34px; padding: 4px; background: transparent; border: 0; font-weight: 600; cursor: pointer; }
 		.results { overflow-y: auto; overscroll-behavior: contain; padding: 10px; scrollbar-width: thin; }
 		a { display: flex; align-items: center; gap: 12px; padding: 12px 10px; text-decoration: none; color: var(--text); border-radius: 12px; margin-bottom: 3px; }
 		a:hover { background: var(--sunk); }
