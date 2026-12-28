@@ -7,6 +7,8 @@
 	import RecipeThumb from '$lib/components/RecipeThumb.svelte';
 	import ServingsStepper from '$lib/components/ServingsStepper.svelte';
 	import { addDays, formatDay, formatWeek, localDay, weekDays, weekStart } from '$lib/dates';
+	import { photoUrl } from '$lib/format';
+	import { pantryImage } from '$lib/pantry';
 	import { stepServings } from '$lib/scaling';
 	import type { PlanEntry, RecipeSummary } from '$lib/types';
 
@@ -68,8 +70,23 @@
 	}
 
 	function move(entry: PlanEntry, e: Event) {
+		options = null;
 		const date = (e.currentTarget as HTMLSelectElement).value;
 		if (date !== entry.date) void send(`/api/plan/${entry.id}`, 'PATCH', { date });
+	}
+
+	let options = $state<string | null>(null);
+	let trigger: HTMLButtonElement | null = null;
+
+	function dismiss(event: Event) {
+		if (options && event.target instanceof Element && !event.target.closest('.meal-actions')) options = null;
+	}
+
+	function escape(event: KeyboardEvent) {
+		if (event.key === 'Escape' && options) {
+			options = null;
+			trigger?.focus();
+		}
 	}
 
 	const desktop = new MediaQuery('(min-width: 1024px)');
@@ -81,6 +98,7 @@
 	$effect(() => {
 		if (!desktop.current) {
 			selected = null;
+			options = null;
 			return;
 		}
 		const controller = new AbortController();
@@ -118,7 +136,24 @@
 	}
 </script>
 
+<svelte:window onpointerdown={dismiss} onfocusin={dismiss} onkeydown={escape} />
+
 <svelte:head><title>Meal plan · Recipe Box</title></svelte:head>
+
+{#snippet addButton(day: string)}
+	<button type="button" class="btn small add" disabled={busy} onclick={() => place(day, selected)} aria-label="Add a recipe to {formatDay(day, 'long')}">
+		<Icon name="plus" size={18} /> Add
+	</button>
+{/snippet}
+
+{#snippet moveSelect(entry: PlanEntry)}
+	<select value={entry.date} disabled={busy} onchange={(e) => move(entry, e)} aria-label="Move {entry.title} to another day">
+		{#each days as d (d)}
+			<option value={d}>{formatDay(d)}</option>
+		{/each}
+		<option value={addDays(entry.date, 7)}>A week later</option>
+	</select>
+{/snippet}
 
 <h1 class="sr-only">Meal plan</h1>
 
@@ -157,11 +192,16 @@
 				class:today={day === today} class:past={today !== null && day < today}
 			>
 				<div class="head">
-					<h2>{formatDay(day, desktop.current ? 'short' : 'long')}</h2>
+					{#if desktop.current}
+						<h2 aria-label={formatDay(day, 'long')}>
+							<b>{Number(day.slice(-2))}</b>
+							{new Date(day).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' })}
+						</h2>
+					{:else}
+						<h2>{formatDay(day, 'long')}</h2>
+					{/if}
 					{#if day === today}<span class="badge">Today</span>{/if}
-					<button type="button" class="btn small add" disabled={busy} onclick={() => place(day, selected)} aria-label="Add a recipe to {formatDay(day, 'long')}">
-						<Icon name="plus" size={18} /> Add
-					</button>
+					{#if !desktop.current}{@render addButton(day)}{/if}
 				</div>
 				{#if entries.length > 0}
 					<ul class="entries">
@@ -170,30 +210,54 @@
 							<li>
 								<a class="recipe" href="/recipes/{entry.recipe_id}" draggable={desktop.current ? !busy : undefined}
 									ondragstart={(e) => drag(e, entry)} ondragend={clearDrag}>
-									<RecipeThumb title={entry.title} photo={entry.photo_path} size={44} />
+									{#if desktop.current}
+										<img class="cover" src={entry.photo_path ? photoUrl(entry.photo_path) : pantryImage(entry.title)}
+											alt="" loading="lazy" draggable="false" />
+									{:else}
+										<RecipeThumb title={entry.title} photo={entry.photo_path} size={44} />
+									{/if}
 									<span class="title">{entry.title}</span>
 								</a>
-								<button
-									type="button"
-									class="icon-btn"
-									disabled={busy}
-									aria-label="Remove {entry.title} from {formatDay(day, 'long')}"
-									onclick={() => send(`/api/plan/${entry.id}`, 'DELETE')}
-								>
-									<Icon name="close" />
-								</button>
+								{#if desktop.current}
+									<div class="meal-actions">
+										<button type="button" class="more" aria-label="Options for {entry.title}"
+											aria-expanded={options === entry.id} disabled={busy}
+											onclick={(e) => {
+												trigger = e.currentTarget;
+												options = options === entry.id ? null : entry.id;
+											}}>•••</button>
+										{#if options === entry.id}
+											<div class="popover">
+												<label>Move to
+													{@render moveSelect(entry)}
+												</label>
+												<button class="remove" type="button" disabled={busy} onclick={() => {
+													options = null;
+													void send(`/api/plan/${entry.id}`, 'DELETE');
+												}}><Icon name="trash" size={16} /> Remove</button>
+											</div>
+										{/if}
+									</div>
+								{:else}
+									<button
+										type="button"
+										class="icon-btn"
+										disabled={busy}
+										aria-label="Remove {entry.title} from {formatDay(day, 'long')}"
+										onclick={() => send(`/api/plan/${entry.id}`, 'DELETE')}
+									>
+										<Icon name="close" />
+									</button>
+								{/if}
 								<div class="controls">
 									{#if shown !== null}
 										<ServingsStepper servings={shown} onStep={(d) => step(entry, d)} small disabled={busy} />
 									{:else}
 										<span class="muted written">As written</span>
 									{/if}
-									<select value={entry.date} disabled={busy} onchange={(e) => move(entry, e)} aria-label="Move {entry.title} to another day">
-										{#each days as d (d)}
-											<option value={d}>{desktop.current && entry.date === d ? 'Move' : formatDay(d)}</option>
-										{/each}
-										<option value={addDays(entry.date, 7)}>A week later</option>
-									</select>
+									{#if !desktop.current}
+										{@render moveSelect(entry)}
+									{/if}
 								</div>
 								{#if entry.shopped}
 									<div class="shopped muted">
@@ -207,6 +271,7 @@
 						{/each}
 					</ul>
 				{/if}
+				{#if desktop.current}{@render addButton(day)}{/if}
 			</li>
 		{/each}
 	</ul>
@@ -352,22 +417,131 @@
 		.week { margin-bottom: 20px; }
 		.dates { font: normal 26px Georgia, serif; }
 		.days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(5px, .7vw, 14px); }
-		.day { min-height: 220px; padding: 10px 6px; margin: 0; }
+		.day {
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+			min-height: 180px;
+			padding: 0;
+			background: transparent;
+			border: none;
+			box-shadow: none;
+			container-type: inline-size;
+		}
+		.day.today { box-shadow: none; }
 		.day.target { background: var(--accent-soft); outline: 2px dashed var(--accent); }
-		.head, .recipe, .controls { flex-direction: column; justify-content: center; }
-		.head { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
-		.entries li:first-child { border-top: 0; }
-		.head h2 { font-size: .9rem; text-align: center; }
-		.add { margin: 0; }
-		.entries li { display: flex; flex-direction: column; padding: 14px 0; }
-		.entries .icon-btn { margin: 0; min-height: 30px; }
-		.recipe { width: 100%; text-align: center; font-size: .9rem; cursor: grab; }
-		.recipe :global(.thumb) { pointer-events: none; }
-		.controls, .controls select, .shopped { width: 100%; font-size: .8rem; }
-		.controls select { padding: 4px; min-height: 34px; }
-		.controls :global(.stepper) { display: grid; grid-template-columns: 1fr 1fr; justify-items: center; }
-		.controls :global(.stepper .servings) { grid-column: 1 / -1; grid-row: 1; font-size: .8rem; white-space: normal; overflow-wrap: anywhere; }
-		.controls :global(.stepper .round) { width: 32px; height: 32px; }
+		.head {
+			border-bottom: 1px solid var(--border);
+			padding-bottom: 10px;
+			justify-content: space-between;
+			gap: 2px;
+		}
+		.head h2 { display: flex; align-items: center; gap: 5px; font-size: .82rem; font-weight: 500; }
+		.head b {
+			display: grid;
+			place-items: center;
+			width: 30px;
+			height: 30px;
+			border-radius: 50%;
+			font: normal 20px Georgia, serif;
+		}
+		.today .head { border-color: var(--accent); }
+		.today b { background: var(--accent); color: var(--accent-text); }
+		.head .badge { background: transparent; padding: 0; color: var(--accent); }
+		.add { margin: 0; background: transparent; border-style: dashed; color: var(--muted); font-size: .82rem; }
+		.add:hover { color: var(--accent); border-color: var(--accent); }
+		.entries { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+		.entries li {
+			display: flex;
+			flex-direction: column;
+			align-items: stretch;
+			position: relative;
+			padding: 0 0 6px;
+			gap: 6px;
+			border: 0;
+			border-radius: 12px;
+			background: light-dark(#fff, #2c302b);
+			box-shadow: 0 1px 4px #00000012, 0 0 0 1px light-dark(#332e2114, #ffffff08);
+		}
+		.recipe { flex-direction: column; align-items: stretch; gap: 9px; cursor: grab; }
+		.recipe:hover { color: var(--accent); }
+		.cover {
+			width: 100%;
+			height: 68px;
+			object-fit: cover;
+			border-radius: 12px 12px 0 0;
+			pointer-events: none;
+		}
+		.title { padding-inline: 10px; font: normal 16px/1.2 Georgia, serif; }
+		.meal-actions { position: absolute; top: 5px; right: 5px; }
+		.more {
+			display: grid;
+			place-items: center;
+			background: #141815d9;
+			color: #fff7e6;
+			border: none;
+			border-radius: 50%;
+			width: 29px;
+			height: 29px;
+			padding: 0;
+			font-size: 13px;
+			cursor: pointer;
+		}
+		.more:hover, .more[aria-expanded=true] { background: #101210; }
+		.day:has(.popover), .entries li:has(.popover) { z-index: 4; }
+		.popover {
+			position: absolute;
+			right: 0;
+			top: 34px;
+			z-index: 1;
+			width: 174px;
+			padding: 12px;
+			background: var(--surface);
+			border: 1px solid var(--border);
+			border-radius: 12px;
+			box-shadow: var(--shadow);
+		}
+		.day:first-child .popover { left: -50px; right: auto; }
+		.popover select { margin-top: 5px; min-height: 36px; }
+		.remove {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 8px 0 0;
+			border: 0;
+			background: transparent;
+			cursor: pointer;
+			color: var(--danger);
+			font-size: .9rem;
+		}
+		.controls { justify-content: center; padding-inline: 4px; }
+		.written, .shopped { font-size: .8rem; padding: 5px 8px; }
+		.shopped { overflow-wrap: anywhere; }
+		.controls :global(.stepper) { width: 100%; justify-content: space-between; gap: 0; }
+		.controls :global(.stepper .servings) {
+			font-size: .78rem;
+			font-weight: 500;
+			padding: 0;
+			color: var(--muted);
+			white-space: normal;
+			overflow-wrap: anywhere;
+			min-width: 0;
+		}
+		.controls :global(.stepper .round) {
+			flex: none;
+			border: 0;
+			background: transparent;
+			width: 28px;
+			height: 30px;
+		}
+		.controls :global(.stepper .round:hover) { background: var(--accent-soft); }
+		@container (max-width: 126px) {
+			.head .badge { display: none; }
+			.title { font-size: 15px; padding-inline: 7px; }
+			.controls { padding-inline: 0; }
+			.controls :global(.stepper .round) { width: 24px; }
+			.controls :global(.stepper .servings) { font-size: .72rem; text-wrap: balance; }
+		}
 		.library { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 		.library button {
 			display: flex;
