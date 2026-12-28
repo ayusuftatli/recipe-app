@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { tagCaption } from '$lib/tags';
 	import type { RecipeSummary } from '$lib/types';
 	import Icon from './Icon.svelte';
 	import RecipeThumb from './RecipeThumb.svelte';
@@ -72,7 +73,7 @@
 						<RecipeThumb title={r.title} photo={r.photo_path} />
 						<span class="text">
 							<span class="name">{r.title}</span>
-							{#if r.tags.length}<span class="tags muted">{r.tags.join(' · ')}</span>{/if}
+							{#if r.tags.length}<span class="tags muted">{tagCaption(r.tags, r.partialCalories)}</span>{/if}
 						</span>
 					</button>
 				</li>
@@ -132,8 +133,6 @@
 	.tags {
 		display: block;
 		font-size: 0.8rem;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		overflow-wrap: anywhere;
 	}
 </style>

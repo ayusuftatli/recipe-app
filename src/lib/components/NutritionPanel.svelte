@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { parseNumber } from '$lib/editor';
 	import type { FoodCandidate } from '$lib/food-sources';
-	import { computeNutrition, formatNutrient, NUTRIENT_KEYS, NUTRIENT_LABELS, type NutrientKey } from '$lib/nutrition';
+	import { computeNutrition, formatNutrient, nutrientsByFood, NUTRIENT_KEYS, NUTRIENT_LABELS, type NutrientKey } from '$lib/nutrition';
 	import type { Ingredient, Nutrients, SetFoodRequest } from '$lib/schema';
 	import type { Food, MatchStatus, RecipeVersion } from '$lib/types';
 	import Icon from './Icon.svelte';
@@ -25,7 +25,7 @@
 
 	const SOURCES: Record<Food['source'], string> = { usda: 'USDA', off: 'Open Food Facts', manual: 'entered by hand' };
 
-	const perFood = $derived(Object.fromEntries(Object.entries(foods).map(([id, f]) => [id, f.nutrients])));
+	const perFood = $derived(nutrientsByFood(foods));
 	const result = $derived(computeNutrition(version, perFood));
 	const rows = $derived(NUTRIENT_KEYS.filter((k) => result.totals[k] !== undefined));
 	const counted = $derived(version.ingredients.filter((i) => !i.optional));

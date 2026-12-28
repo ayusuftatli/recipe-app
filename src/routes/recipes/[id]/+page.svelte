@@ -6,6 +6,7 @@
 	import PlanDaySheet from '$lib/components/PlanDaySheet.svelte';
 	import RecipeBrowser from '$lib/components/RecipeBrowser.svelte';
 	import RecipeView from '$lib/components/RecipeView.svelte';
+	import { NEEDS_SERVINGS, tagLabel } from '$lib/tags';
 	import { pantryImage } from '$lib/pantry';
 	import { photoUrl } from '$lib/format';
 	import type { RecipeDraft } from '$lib/schema';
@@ -56,8 +57,12 @@
 				<a class="icon-btn" href="/recipes/{recipe.id}/edit#title" aria-label="Edit title"><Icon name="edit" size={18} /></a>
 			</h1>
 			<div class="row meta">
-				{#each recipe.tags as t (t)}
-					<a class="chip" href="/?tag={encodeURIComponent(t)}">{t}</a>
+				{#each data.display.tags as t (t)}
+					{#if t === NEEDS_SERVINGS}
+						<a class="chip" href="/recipes/{recipe.id}/edit#servings">Add servings</a>
+					{:else}
+						<a class="chip" href="/?tag={encodeURIComponent(t)}">{tagLabel(t, data.display.partialCalories)}</a>
+					{/if}
 				{/each}
 				<a class="link-btn version" href="/recipes/{recipe.id}/history" title="Version history">
 					<Icon name="history" size={16} /> Version {recipe.current.version_number}

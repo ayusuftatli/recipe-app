@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asUrl, describeDraft, extractImageUrl, extractJsonLdRecipe, finalizeDraft, htmlToText, minimumStatedServings, parseModelJson } from './import';
+import { asUrl, describeDraft, extractImageUrl, extractJsonLdRecipe, finalizeDraft, htmlToText, importHints, minimumStatedServings, parseModelJson } from './import';
 import type { RecipeDraft } from './schema';
 
 const UUID = /^[0-9a-f-]{36}$/;
@@ -7,6 +7,23 @@ const UUID = /^[0-9a-f-]{36}$/;
 function draft(over: Partial<RecipeDraft> = {}): RecipeDraft {
 	return { title: 'Soup', servings: 2, yield_g: null, ingredients: [], steps: [], ...over };
 }
+
+describe('importHints', () => {
+	const meal = draft({ servings: null });
+	const reply = { draft: meal, reply: '', suggested_servings: 3 };
+
+	it('keeps estimates separate from the recipe and defers to the source', () => {
+		expect(importHints(meal, reply)).toEqual({ tags: [], suggestedServings: 3 });
+		expect(meal.servings).toBeNull();
+		expect(importHints(draft({ servings: 4 }), reply).suggestedServings).toBeNull();
+		expect(importHints(meal, { draft: meal, reply: '' }).suggestedServings).toBeNull();
+	});
+
+	it('suppresses estimates for sauces and makes additional assistant tags editable', () => {
+		expect(importHints(meal, { ...reply, is_sauce: true })).toEqual({ tags: ['sauce'], suggestedServings: null });
+		expect(importHints({ ...meal, title: 'Lime sauce' }, reply)).toEqual({ tags: [], suggestedServings: null });
+	});
+});
 
 describe('minimumStatedServings', () => {
 	it.each([

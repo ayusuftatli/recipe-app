@@ -1,4 +1,5 @@
 import type { Ingredient, Nutrients } from './schema';
+import type { Food } from './types';
 import { totalGrams } from './scaling';
 
 /**
@@ -51,6 +52,10 @@ function add(into: Nutrients, n: Nutrients): void {
 		const v = n[key];
 		if (v !== undefined) into[key] = (into[key] ?? 0) + v;
 	}
+}
+
+export function nutrientsByFood(foods: Record<string, Food>): Record<string, Nutrients> {
+	return Object.fromEntries(Object.entries(foods).map(([id, food]) => [id, food.nutrients]));
 }
 
 export function computeNutrition(

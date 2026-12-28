@@ -22,6 +22,7 @@ export interface RecipeSummary {
 	id: string;
 	title: string;
 	tags: string[];
+	partialCalories?: boolean;
 	photo_path: string | null;
 	archived: boolean;
 	version_number: number;
@@ -31,6 +32,7 @@ export interface RecipeSummary {
 export interface RecipeDetail {
 	id: string;
 	tags: string[];
+	partialCalories?: boolean;
 	photo_path: string | null;
 	archived: boolean;
 	created_at: string;
@@ -83,6 +85,11 @@ export function sameContent(a: RecipeDraft, b: RecipeDraft): boolean {
 	return JSON.stringify(normalizeDraft(a)) === JSON.stringify(normalizeDraft(b));
 }
 
+export interface ImportHints {
+	tags: string[];
+	suggestedServings: number | null;
+}
+
 /** Response of POST /api/assistant. */
 export type AssistantResponse =
 	| {
@@ -90,6 +97,7 @@ export type AssistantResponse =
 			reply: string;
 			draft: RecipeDraft | null;
 			summary: string | null;
+			hints?: ImportHints;
 			/** data: URL of the picture found on an imported page (new recipes only). */
 			photo?: string;
 	  }

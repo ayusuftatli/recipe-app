@@ -1,8 +1,20 @@
 import { exactGrams, parseServings } from './editor';
-import type { RecipeDraft } from './schema';
+import type { AssistantReply, RecipeDraft } from './schema';
+import { sauceTitle } from './tags';
+import type { ImportHints } from './types';
 import { uuid } from './uuid';
 
 export const MAX_SOURCE_CHARS = 15_000;
+
+/** Only offer an estimate for a meal still missing servings after source parsing. */
+export function importHints(draft: RecipeDraft, reply: AssistantReply): ImportHints {
+	const detected = sauceTitle(draft.title);
+	return {
+		// Title-based tags already follow renames. Only seed the editable field for other sauces.
+		tags: !detected && reply.is_sauce ? ['sauce'] : [],
+		suggestedServings: !detected && !reply.is_sauce && draft.servings === null ? reply.suggested_servings ?? null : null
+	};
+}
 
 /** Only recognise explicitly labelled portions, never ingredient amounts or cooking times. */
 export function minimumStatedServings(content: string, kind: 'text' | 'json-ld' = 'text'): number | undefined {

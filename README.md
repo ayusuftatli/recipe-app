@@ -34,6 +34,15 @@ ones nothing was found for. Ingredient names matched before are reused without
 any lookup, and every match can be changed by hand (search, type in the values
 from a label, or "No match").
 
+**Automatic tags** use the current recipe's rounded kcal per serving. The
+filters are ≤400, 401–599 and 600+. A partial label means the calculation
+leaves out unmatched or unweighed ingredients. With no matches there is no
+calorie tag. Use **needs servings** to find meals without a portion count.
+On import, a suggested count only takes effect if you accept it. Standalone
+sauces can stay unportioned. Common sauce titles get the **sauce** tag
+automatically, and the assistant can add it to the editable tags for other
+sauces. You can also add it by hand.
+
 The **meal plan** is a week of days: put a recipe on a day from the week view
 or from the recipe ("Add to plan"), with the servings to cook. The **grocery
 list** is computed from the plan, never stored: every ingredient of every

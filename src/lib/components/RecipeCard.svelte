@@ -1,14 +1,17 @@
 <script lang="ts">
+	import { tagCaption } from '$lib/tags';
 	import { pantryImage } from '$lib/pantry';
 	let {
 		href,
 		title,
 		tags,
+		partialCalories,
 		photo
 	}: {
 		href: string;
 		title: string;
 		tags: string[];
+		partialCalories?: boolean;
 		/** Thumbnail URL. Without one the card uses a pantry illustration. */
 		photo?: string;
 	} = $props();
@@ -19,7 +22,7 @@
 	<div class="meta">
 		<div class="title">{title}</div>
 		{#if tags.length}
-			<div class="tags">{tags.join(' · ')}</div>
+			<div class="tags">{tagCaption(tags, partialCalories)}</div>
 		{/if}
 	</div>
 </a>
@@ -51,9 +54,8 @@
 		margin-top: 5px;
 		font-size: .9rem;
 		color: var(--muted);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+		overflow-wrap: anywhere;
+		line-height: 1.4;
 	}
 	:global(.grid.list) .recipe-card {
 		flex-direction: row;

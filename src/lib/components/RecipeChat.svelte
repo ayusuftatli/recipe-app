@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import type { RecipeDraft } from '$lib/schema';
-	import type { AssistantResponse } from '$lib/types';
+	import type { AssistantResponse, ImportHints } from '$lib/types';
 	import Icon from './Icon.svelte';
 
 	interface Props {
 		/** Returns the recipe being edited (to refine), or null to start a new one. */
 		getCurrent: () => { draft: RecipeDraft | null; errors: string[] } | null;
-		onDraft: (draft: RecipeDraft, reply: string, photo: File | null) => void;
+		onDraft: (draft: RecipeDraft, reply: string, photo: File | null, hints?: ImportHints) => void;
 		placeholder: string;
 		intro?: string;
 		/** Called when a message goes out, before the reply is in. */
@@ -77,7 +77,7 @@
 				messages.push({ role: 'error', text: data.error, raw: data.raw });
 			} else {
 				messages.push({ role: 'assistant', text: data.reply, summary: data.summary, photo: Boolean(data.draft && data.photo) });
-				if (data.draft) onDraft(data.draft, data.reply, sentPhoto ?? (await pagePhoto(data.photo)));
+				if (data.draft) onDraft(data.draft, data.reply, sentPhoto ?? (await pagePhoto(data.photo)), data.hints);
 			}
 		} catch {
 			messages.push({ role: 'error', text: 'Network error — are you online?' });

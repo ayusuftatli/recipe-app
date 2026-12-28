@@ -19,6 +19,7 @@
 	} from '$lib/editor';
 	import { photoUrl } from '$lib/format';
 	import { reorder } from '$lib/reorder';
+	import { isCalculatedTag, sauceTitle } from '$lib/tags';
 	import { RecipeDraft } from '$lib/schema';
 	import Icon from './Icon.svelte';
 
@@ -26,6 +27,7 @@
 		draft: RecipeDraft;
 		tags: string[];
 		allTags: string[];
+		suggestedServings?: number | null;
 		/** Present when editing an existing recipe. */
 		recipeId?: string;
 		versionNumber?: number;
@@ -35,11 +37,12 @@
 		initialPhoto?: File | null;
 	}
 
-	let { draft, tags, allTags, recipeId, versionNumber, afterTitle, photoPath = null, initialPhoto = null }: Props = $props();
+	let { draft, tags, allTags, suggestedServings, recipeId, versionNumber, afterTitle, photoPath = null, initialPhoto = null }: Props = $props();
 
 	// The form owns its state from here on; props only seed it.
 	const seed = untrack(() => $state.snapshot(draft));
 	let title = $state(seed.title);
+	let estimate = $state(untrack(() => suggestedServings));
 	let servings = $state(seed.servings === null ? '' : String(seed.servings));
 	let yieldG = $state(seed.yield_g === null ? '' : String(seed.yield_g));
 	let notes = $state(seed.notes ?? '');
@@ -70,7 +73,8 @@
 	let saving = $state(false);
 
 	const currentTags = $derived(parseTags(tagText));
-	const suggestions = $derived(allTags.filter((t) => !currentTags.includes(t)));
+	const sauce = $derived(sauceTitle(title) || currentTags.includes('sauce'));
+	const suggestions = $derived(allTags.filter((t) => !(t === 'sauce' && sauce) && !currentTags.includes(t)));
 
 	function addTag(t: string) {
 		tagText = [...currentTags, t].join(', ');
@@ -192,6 +196,7 @@
 	/** Replaces the recipe content with a draft from the assistant (tags and photo stay). */
 	export function setDraft(d: RecipeDraft, note?: string) {
 		title = d.title;
+		estimate = null;
 		servings = d.servings === null ? '' : String(d.servings);
 		yieldG = d.yield_g === null ? '' : String(d.yield_g);
 		notes = d.notes ?? '';
@@ -206,8 +211,9 @@
 
 	async function save() {
 		const { draft: valid, errors: errs } = collectDraft();
+		if (currentTags.some(isCalculatedTag)) errs.push('Calorie and serving tags are automatic. Remove them from the tags field.');
 		errors = errs;
-		if (!valid) {
+		if (!valid || errs.length) {
 			const bad = ingRows.find((r) => rowErrors[r.key]);
 			if (bad) openKey = bad.key;
 			return;
@@ -279,6 +285,18 @@
 			<input id="yield" type="text" inputmode="decimal" bind:value={yieldG} placeholder="optional" />
 		</div>
 	</div>
+
+	{#if !servings.trim() && !sauce}
+		<div class="hint muted">
+			{#if estimate}
+				<button type="button" class="chip estimate" onclick={() => (servings = String(estimate))}>
+					Use estimate · {estimate} {estimate === 1 ? 'serving' : 'servings'}
+				</button>
+			{:else}
+				Add a serving count to enable calorie tags.
+			{/if}
+		</div>
+	{/if}
 
 	<h2>Ingredients</h2>
 	<p class="hint muted">Tap an ingredient to change it. Drag the handle to reorder.</p>
@@ -407,6 +425,9 @@
 	<div class="field">
 		<label for="tags">Tags (comma-separated)</label>
 		<input id="tags" type="text" bind:value={tagText} autocapitalize="off" />
+		{#if sauceTitle(title) && !currentTags.includes('sauce')}
+			<p class="hint muted">Tagged as sauce automatically from the title.</p>
+		{/if}
 		{#if suggestions.length}
 			<div class="chips">
 				{#each suggestions as t (t)}
@@ -463,7 +484,7 @@
 	.field {
 		margin: 12px 0;
 	}
-	#title {
+	#title, #servings {
 		scroll-margin-top: 96px;
 	}
 	.two {
@@ -667,6 +688,13 @@
 	}
 	button.chip {
 		cursor: pointer;
+	}
+	.estimate {
+		min-height: 40px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		border-color: transparent;
+		font-weight: 600;
 	}
 	.current-photo {
 		margin-bottom: 8px;

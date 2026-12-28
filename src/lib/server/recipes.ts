@@ -1,4 +1,8 @@
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { nutrientsByFood } from '$lib/nutrition';
+import { matchesQuery } from '$lib/collection';
+import { isCalculatedTag, recipeTags, tagsOf, type TagSource } from '$lib/tags';
+import { getFoods } from './foods';
 import { db } from './db';
 import { recipes, recipeVersions } from './db/schema';
 import { dropStaleFoodIds } from '$lib/food-sources';
@@ -39,7 +43,7 @@ function parseTags(text: string): string[] {
 }
 
 function uniqueTags(tags: string[]): string[] {
-	return [...new Set(tags.map((t) => t.trim().toLowerCase()).filter(Boolean))].sort();
+	return [...new Set(tags.map((t) => t.trim().toLowerCase()).filter((t) => t && !isCalculatedTag(t)))].sort();
 }
 
 export interface ListOptions {
@@ -48,27 +52,20 @@ export interface ListOptions {
 	archived?: boolean;
 }
 
-export async function listRecipes({ q, tag, archived = false }: ListOptions = {}): Promise<RecipeSummary[]> {
-	const where: SQL[] = [eq(recipes.archived, archived)];
-	const query = q?.trim();
-	if (query) {
-		const like = `%${query.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
-		where.push(sql`(
-			${recipeVersions.title} ILIKE ${like} ESCAPE '\\'
-			OR EXISTS (
-				SELECT 1 FROM jsonb_array_elements(${recipeVersions.ingredients}::jsonb) AS i
-				WHERE i.value ->> 'name' ILIKE ${like} ESCAPE '\\'
-			)
-		)`);
-	}
-	if (tag) {
-		where.push(sql`EXISTS (SELECT 1 FROM jsonb_array_elements_text(${recipes.tags}::jsonb) AS t WHERE t.value = ${tag})`);
-	}
+/** Resolve the entire collection in one food lookup, never one per recipe. */
+async function nutrientsFor(versions: TagSource[]) {
+	const ids = versions.flatMap((v) => v.servings === null ? [] : v.ingredients.flatMap((i) => i.food_id ? [i.food_id] : []));
+	return nutrientsByFood(await getFoods(ids));
+}
 
+export async function recipeCollection({ q, tag, archived = false }: ListOptions = {}) {
 	const rows = await db
 		.select({
 			id: recipes.id,
 			title: recipeVersions.title,
+			servings: recipeVersions.servings,
+			yield_g: recipeVersions.yieldG,
+			ingredients: recipeVersions.ingredients,
 			tags: recipes.tags,
 			photo_path: recipes.photoPath,
 			archived: recipes.archived,
@@ -77,17 +74,36 @@ export async function listRecipes({ q, tag, archived = false }: ListOptions = {}
 		})
 		.from(recipes)
 		.innerJoin(recipeVersions, eq(recipeVersions.id, recipes.currentVersionId))
-		.where(and(...where))
+		.where(eq(recipes.archived, archived))
 		.orderBy(desc(recipes.updatedAt));
-	return rows.map((r) => ({ ...r, tags: parseTags(r.tags) }));
+
+	const versions = rows.map((r) => ({ ...r, ingredients: parseJson(r.ingredients, Ingredient.array()) }));
+	const nutrients = await nutrientsFor(versions);
+	const needle = q?.trim().toLowerCase() ?? '';
+	const results: RecipeSummary[] = [];
+	const labels = [];
+	for (const v of versions) {
+		const display = recipeTags(v, parseTags(v.tags), nutrients);
+		if ((!tag || display.tags.includes(tag)) && matchesQuery(v, needle)) {
+			const { id, title, photo_path, archived, version_number, updated_at } = v;
+			results.push({ id, title, photo_path, archived, version_number, updated_at, ...display });
+		}
+		labels.push(display);
+	}
+	return { recipes: results, tags: tagsOf(labels) };
 }
 
+export async function listRecipes(options: ListOptions = {}): Promise<RecipeSummary[]> {
+	return (await recipeCollection(options)).recipes;
+}
+
+/** Only editable tags belong in the editor's suggestions. */
 export async function allTags(): Promise<string[]> {
 	const rows = await db.execute<{ value: string }>(
 		sql`SELECT DISTINCT t.value AS value FROM recipes, jsonb_array_elements_text(recipes.tags::jsonb) AS t
 			WHERE NOT recipes.archived ORDER BY t.value`
 	);
-	return rows.map((r) => r.value);
+	return rows.map((r) => r.value).filter((tag) => !isCalculatedTag(tag));
 }
 
 function toDetail(row: { recipe: RecipeRow; version: VersionRow }): RecipeDetail {
@@ -119,7 +135,9 @@ export async function listCurrentRecipes(): Promise<RecipeDetail[]> {
 		.innerJoin(recipeVersions, eq(recipeVersions.id, recipes.currentVersionId))
 		.where(eq(recipes.archived, false))
 		.orderBy(desc(recipes.updatedAt));
-	return rows.map(toDetail);
+	const details = rows.map(toDetail);
+	const nutrients = await nutrientsFor(details.map((r) => r.current));
+	return details.map((r) => ({ ...r, ...recipeTags(r.current, r.tags, nutrients) }));
 }
 
 export async function listVersions(recipeId: string): Promise<VersionMeta[]> {

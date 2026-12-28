@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
-import { asUrl, describeDraft, finalizeDraft, minimumStatedServings } from '$lib/import';
+import { asUrl, describeDraft, finalizeDraft, importHints, minimumStatedServings } from '$lib/import';
 import { RecipeDraft } from '$lib/schema';
 import { FetchPageError, fetchImage, fetchRecipeSource } from '$lib/server/fetch-page';
 import { LlmError, runAssistant, type AssistantInput } from '$lib/server/llm';
@@ -85,6 +85,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 			reply: result.reply.reply,
 			draft,
 			summary: draft ? describeDraft(draft) : null,
+			hints: draft && !current ? importHints(draft, result.reply) : undefined,
 			...(photo ? { photo } : {})
 		} satisfies AssistantResponse);
 	} catch (e) {

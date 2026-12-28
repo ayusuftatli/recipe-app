@@ -4,11 +4,13 @@
 	import RecipeChat from '$lib/components/RecipeChat.svelte';
 	import RecipeEditor from '$lib/components/RecipeEditor.svelte';
 	import { emptyDraft } from '$lib/editor';
+	import type { ImportHints } from '$lib/types';
 	import type { RecipeDraft } from '$lib/schema';
 
 	let { data } = $props();
 
 	let draft = $state<RecipeDraft | null>(null);
+	let hints = $state<ImportHints>();
 	let importPhoto = $state<File | null>(null);
 	let editor = $state<ReturnType<typeof RecipeEditor>>();
 	let chat = $state<ReturnType<typeof RecipeChat>>();
@@ -23,11 +25,12 @@
 		document.getElementById('review')?.scrollIntoView({ behavior: 'smooth' });
 	}
 
-	async function onDraft(d: RecipeDraft, _reply: string, photo: File | null) {
+	async function onDraft(d: RecipeDraft, _reply: string, photo: File | null, initialHints?: ImportHints) {
 		if (draft && editor) {
 			editor.setDraft(d);
 			return;
 		}
+		hints = initialHints;
 		importPhoto = photo;
 		draft = d;
 		await showForm();
@@ -100,7 +103,14 @@
 	{#if !manual}
 		<p class="muted hint">Check the result, especially weights marked estimated, then save. You can keep chatting above to change it.</p>
 	{/if}
-	<RecipeEditor bind:this={editor} {draft} tags={[]} allTags={data.allTags} initialPhoto={importPhoto} />
+	<RecipeEditor
+		bind:this={editor}
+		{draft}
+		tags={hints?.tags ?? []}
+		suggestedServings={hints?.suggestedServings}
+		allTags={data.allTags}
+		initialPhoto={importPhoto}
+	/>
 {/if}
 
 <style>

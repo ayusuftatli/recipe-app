@@ -2,6 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { collectionHref, type Filters } from '$lib/collection';
+	import { tagCaption } from '$lib/tags';
 	import type { RecipeSummary } from '$lib/types';
 	import Icon from './Icon.svelte';
 	import RecipeThumb from './RecipeThumb.svelte';
@@ -58,7 +59,7 @@
 				<RecipeThumb title={recipe.title} photo={recipe.photo_path} size={56} />
 				<div class="caption">
 					<div>{recipe.title}</div>
-					{#if recipe.tags.length}<small>{recipe.tags.join(' · ')}</small>{/if}
+					{#if recipe.tags.length}<small>{tagCaption(recipe.tags, recipe.partialCalories)}</small>{/if}
 				</div>
 			</a>
 		{:else}
@@ -90,6 +91,6 @@
 		a:hover { background: var(--sunk); }
 		a[aria-current] { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
 		.caption { min-width: 0; font: 18px/1.18 Georgia, serif; overflow-wrap: anywhere; }
-		small { display: block; margin-top: 5px; font: .78rem system-ui; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+		small { display: block; margin-top: 5px; font: .78rem system-ui; color: var(--muted); overflow-wrap: anywhere; }
 	}
 </style>

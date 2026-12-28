@@ -80,7 +80,7 @@
 	<ul class="grid" class:list>
 		{#each data.recipes as r (r.id)}
 			<li>
-				<RecipeCard href={desktop.current ? collectionHref(data, r.id) : `/recipes/${r.id}`} title={r.title} tags={r.tags} photo={r.photo_path ? photoUrl(r.photo_path, 'thumb') : undefined} />
+				<RecipeCard href={desktop.current ? collectionHref(data, r.id) : `/recipes/${r.id}`} title={r.title} tags={r.tags} partialCalories={r.partialCalories} photo={r.photo_path ? photoUrl(r.photo_path, 'thumb') : undefined} />
 			</li>
 		{/each}
 	</ul>
@@ -107,7 +107,6 @@
 		display: flex;
 		gap: 8px;
 		overflow-x: auto;
-		/* Bleeds to the screen edge so a cut-off chip shows there is more to scroll to. */
 		margin: 0 -16px;
 		padding: 12px 16px 4px;
 		scrollbar-width: none;
@@ -180,7 +179,7 @@
 		.search { min-width: 0; }
 		.search input[type='search'] { padding-left: 37px; }
 		.search :global(.icon) { left: 10px; }
-		.chips { flex-wrap: nowrap; padding-top: 12px; }
+		.chips { padding-top: 12px; max-height: 146px; }
 		.chips .chip { font-size: .88rem; min-height: 38px; }
 		.count { font-size: .82rem; margin: 10px 0 12px; }
 		.grid { gap: 22px 14px; }

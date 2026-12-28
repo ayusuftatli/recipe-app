@@ -10,6 +10,7 @@
 	import { formatQty } from '$lib/format';
 	import { buildGroceryList, mergeChecks, rangeEnd, type GroceryCheck, type GroceryData, type GroceryItem, type GroceryRange } from '$lib/grocery';
 	import { flushChecks, loadOffline, queueCheck } from '$lib/offline';
+	import { tagLabel } from '$lib/tags';
 	import { filterRecipes, OFFLINE_GROCERIES, OFFLINE_PATH, OFFLINE_PLAN, tagsOf } from '$lib/offline-view';
 	import type { PlanEntry, RecipeDetail } from '$lib/types';
 
@@ -164,7 +165,7 @@
 		{#if thumb}<img class="hero" src={thumb} alt="" />{/if}
 		<h1>{recipe.current.title}</h1>
 		<div class="row meta">
-			{#each recipe.tags as t (t)}<span class="chip">{t}</span>{/each}
+			{#each recipe.tags as t (t)}<span class="chip">{tagLabel(t, recipe.partialCalories)}</span>{/each}
 			<span class="muted version">Version {recipe.current.version_number}</span>
 		</div>
 		{#key recipe.current.id}
@@ -194,7 +195,7 @@
 		<ul class="grid">
 			{#each shown as r (r.id)}
 				<li>
-					<RecipeCard href="#{r.id}" title={r.current.title} tags={r.tags} photo={r.photo_path ? thumbs[r.photo_path] : undefined} />
+					<RecipeCard href="#{r.id}" title={r.current.title} tags={r.tags} partialCalories={r.partialCalories} photo={r.photo_path ? thumbs[r.photo_path] : undefined} />
 				</li>
 			{/each}
 		</ul>
@@ -231,6 +232,8 @@
 	}
 	.chips {
 		display: flex;
+		flex-wrap: wrap;
+		max-height: 140px;
 		gap: 8px;
 		overflow-x: auto;
 		margin: 0 -16px;
