@@ -38,9 +38,9 @@ export function isMatching(recipeId: string): boolean {
  * the request that calls this does not wait for it. Returns whether a run is
  * in progress for the recipe. `force` also retries names that found nothing.
  */
-export function queueMatch(recipeId: string, force = false): boolean {
+export async function queueMatch(recipeId: string, force = false): Promise<boolean> {
+	const recipe = await getRecipe(recipeId);
 	if (running.has(recipeId)) return true;
-	const recipe = getRecipe(recipeId);
 	if (!recipe || recipe.archived) return false;
 	const todo = unmatched(recipe);
 	const now = Date.now();
@@ -67,13 +67,13 @@ export function queueMatch(recipeId: string, force = false): boolean {
  * candidate. All new matches go into one new version.
  */
 async function matchRecipe(recipeId: string): Promise<void> {
-	const recipe = getRecipe(recipeId);
+	const recipe = await getRecipe(recipeId);
 	if (!recipe) return;
 	const todo = unmatched(recipe);
 	/** Chosen food id by normalised ingredient name. */
 	const chosen = new Map<string, string>();
 
-	const known = matchesByName();
+	const known = await matchesByName();
 	const lookups: Ingredient[] = [];
 	const now = Date.now();
 	for (const ing of todo) {
@@ -103,7 +103,7 @@ async function matchRecipe(recipeId: string): Promise<void> {
 			const list = candidates.get(ing.id) ?? [];
 			const food = pickCandidate(list, picks.get(ing.id));
 			console.log(`[nutrition] "${ing.name}" searched as ${JSON.stringify(terms.get(ing.id) ?? [ing.name])}: ${list.length} candidates -> ${food ? food.name : 'none'}`);
-			if (food) chosen.set(normalizeName(ing.name), saveFood(food));
+			if (food) chosen.set(normalizeName(ing.name), await saveFood(food));
 			else notFound.set(normalizeName(ing.name), now + NOT_FOUND_TTL_MS);
 		}
 	}
@@ -111,28 +111,28 @@ async function matchRecipe(recipeId: string): Promise<void> {
 
 	// The lookups took a while and the recipe may have been edited meanwhile:
 	// apply the matches to whatever is current now, by ingredient name.
-	const latest = getRecipe(recipeId);
+	const latest = await getRecipe(recipeId);
 	if (!latest) return;
 	const draft = versionToDraft(latest.current);
 	draft.ingredients = draft.ingredients.map((i) => {
 		const foodId = i.food_id === undefined ? chosen.get(normalizeName(i.name)) : undefined;
 		return foodId ? { ...i, food_id: foodId } : i;
 	});
-	saveRecipe(recipeId, draft, latest.tags, 'Nutrition matching');
+	await saveRecipe(recipeId, draft, latest.tags, 'Nutrition matching');
 }
 
 /** The user's own choice for one ingredient. Like any change to an ingredient, it creates a version. */
-export function setIngredientFood(recipeId: string, { ingredient_id, food }: SetFoodRequest): { version_number: number } | null {
-	const recipe = getRecipe(recipeId);
+export async function setIngredientFood(recipeId: string, { ingredient_id, food }: SetFoodRequest): Promise<{ version_number: number } | null> {
+	const recipe = await getRecipe(recipeId);
 	const ingredient = recipe?.current.ingredients.find((i) => i.id === ingredient_id);
 	if (!recipe || !ingredient) return null;
 
 	// null is kept on the ingredient as "no match", so it is not matched again automatically.
-	const foodId = food ? saveFood({ ...food, source_id: food.source === 'manual' ? null : food.source_id }) : null;
+	const foodId = food ? await saveFood({ ...food, source_id: food.source === 'manual' ? null : food.source_id }) : null;
 
 	const draft = versionToDraft(recipe.current);
 	draft.ingredients = draft.ingredients.map((i) => (i.id === ingredient_id ? { ...i, food_id: foodId } : i));
 	const note = food ? `Nutrition: ${ingredient.name} = ${food.name}` : `Nutrition: ${ingredient.name} set to no match`;
-	const saved = saveRecipe(recipeId, draft, recipe.tags, note.slice(0, 500));
+	const saved = await saveRecipe(recipeId, draft, recipe.tags, note.slice(0, 500));
 	return saved ? { version_number: saved.version_number } : null;
 }

@@ -13,7 +13,7 @@ const Upload = z.object({
 });
 
 export const POST: RequestHandler = async ({ params, request }) => {
-	if (!getRecipe(params.id)) error(404, 'Recipe not found');
+	if (!await getRecipe(params.id)) error(404, 'Recipe not found');
 	let form: FormData;
 	try {
 		form = await request.formData();
@@ -29,7 +29,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
 	} catch {
 		error(400, 'Could not read that image');
 	}
-	const result = setPhoto(params.id, name);
+	const result = await setPhoto(params.id, name);
 	if (!result) {
 		await deletePhoto(name);
 		error(404, 'Recipe not found');
@@ -39,7 +39,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
 };
 
 export const DELETE: RequestHandler = async ({ params }) => {
-	const result = setPhoto(params.id, null);
+	const result = await setPhoto(params.id, null);
 	if (!result) error(404, 'Recipe not found');
 	await deletePhoto(result.previous);
 	return json({ ok: true });

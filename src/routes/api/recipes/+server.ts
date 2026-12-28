@@ -5,9 +5,9 @@ import { queueMatch } from '$lib/server/nutrition';
 import { createRecipe, listRecipes } from '$lib/server/recipes';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = ({ url }) => {
+export const GET: RequestHandler = async ({ url }) => {
 	return json(
-		listRecipes({
+		await listRecipes({
 			q: url.searchParams.get('q') ?? undefined,
 			tag: url.searchParams.get('tag') ?? undefined,
 			archived: url.searchParams.get('archived') === '1'
@@ -17,7 +17,7 @@ export const GET: RequestHandler = ({ url }) => {
 
 export const POST: RequestHandler = async ({ request }) => {
 	const body = await readBody(request, SaveRecipeRequest);
-	const id = createRecipe(body.draft, body.tags, body.change_note);
-	queueMatch(id);
+	const id = await createRecipe(body.draft, body.tags, body.change_note);
+	await queueMatch(id);
 	return json({ id, version_number: 1 }, { status: 201 });
 };

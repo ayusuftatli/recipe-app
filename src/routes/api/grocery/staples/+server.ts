@@ -5,6 +5,6 @@ import { readBody } from '$lib/server/http';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request }) => {
-	setStaple(await readBody(request, SetStapleRequest));
+	await setStaple(await readBody(request, SetStapleRequest));
 	return json({ ok: true });
 };

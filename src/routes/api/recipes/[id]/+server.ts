@@ -5,8 +5,8 @@ import { queueMatch } from '$lib/server/nutrition';
 import { getRecipe, patchRecipe, saveRecipe } from '$lib/server/recipes';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = ({ params }) => {
-	const recipe = getRecipe(params.id);
+export const GET: RequestHandler = async ({ params }) => {
+	const recipe = await getRecipe(params.id);
 	if (!recipe) error(404, 'Recipe not found');
 	return json(recipe);
 };
@@ -14,15 +14,15 @@ export const GET: RequestHandler = ({ params }) => {
 /** Saves an edit: inserts a new version if the content changed. */
 export const PUT: RequestHandler = async ({ params, request }) => {
 	const body = await readBody(request, SaveRecipeRequest);
-	const result = saveRecipe(params.id, body.draft, body.tags, body.change_note);
+	const result = await saveRecipe(params.id, body.draft, body.tags, body.change_note);
 	if (!result) error(404, 'Recipe not found');
-	queueMatch(params.id);
+	await queueMatch(params.id);
 	return json(result);
 };
 
 /** Non-versioned metadata: tags, archived. */
 export const PATCH: RequestHandler = async ({ params, request }) => {
 	const body = await readBody(request, PatchRecipeRequest);
-	if (!patchRecipe(params.id, body)) error(404, 'Recipe not found');
+	if (!await patchRecipe(params.id, body)) error(404, 'Recipe not found');
 	return json({ ok: true });
 };

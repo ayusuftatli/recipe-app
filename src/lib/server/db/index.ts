@@ -1,20 +1,17 @@
-import Database from 'better-sqlite3';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
-import { mkdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import { resolve } from 'node:path';
 import { env } from '$env/dynamic/private';
+import { importSqlite } from './import-sqlite';
 import * as schema from './schema';
 
-const dbPath = env.DATABASE_PATH || './data/recipes.db';
-mkdirSync(dirname(dbPath), { recursive: true });
+// No connection is opened during the SvelteKit build.
+const client = postgres(env.DATABASE_URL || '', { max: 5, idle_timeout: 30, connect_timeout: 10 });
+export const db = drizzle(client, { schema });
 
-const sqlite = new Database(dbPath);
-sqlite.pragma('journal_mode = WAL');
-sqlite.pragma('foreign_keys = ON');
-
-export const db = drizzle(sqlite, { schema });
-
-export function runMigrations() {
-	migrate(db, { migrationsFolder: resolve(env.MIGRATIONS_DIR || 'drizzle') });
+export async function runMigrations() {
+	if (!env.DATABASE_URL) throw new Error('DATABASE_URL must point to a PostgreSQL database');
+	await migrate(db, { migrationsFolder: resolve(env.MIGRATIONS_DIR || 'drizzle') });
+	if (env.DATABASE_PATH) await importSqlite(client, env.DATABASE_PATH);
 }

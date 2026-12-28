@@ -8,16 +8,16 @@ function versionNumber(raw: string): number {
 	return n;
 }
 
-export const load: PageServerLoad = ({ params }) => {
-	const recipe = getRecipe(params.id);
-	const version = getVersion(params.id, versionNumber(params.n));
+export const load: PageServerLoad = async ({ params }) => {
+	const recipe = await getRecipe(params.id);
+	const version = await getVersion(params.id, versionNumber(params.n));
 	if (!recipe || !version) error(404, 'Version not found');
 	return { recipe, version };
 };
 
 export const actions: Actions = {
-	restore: ({ params }) => {
-		if (!restoreVersion(params.id, versionNumber(params.n))) error(404, 'Version not found');
+	restore: async ({ params }) => {
+		if (!await restoreVersion(params.id, versionNumber(params.n))) error(404, 'Version not found');
 		redirect(303, `/recipes/${params.id}`);
 	}
 };

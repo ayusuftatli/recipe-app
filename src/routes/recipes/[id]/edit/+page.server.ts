@@ -2,8 +2,8 @@ import { error } from '@sveltejs/kit';
 import { allTags, getRecipe } from '$lib/server/recipes';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params }) => {
-	const recipe = getRecipe(params.id);
+export const load: PageServerLoad = async ({ params }) => {
+	const recipe = await getRecipe(params.id);
 	if (!recipe) error(404, 'Recipe not found');
-	return { recipe, allTags: allTags() };
+	return { recipe, allTags: await allTags() };
 };

@@ -1,19 +1,19 @@
-import { sqliteTable, text, integer, real, unique, index } from 'drizzle-orm/sqlite-core';
+import { pgTable, text, integer, doublePrecision, boolean, unique, index } from 'drizzle-orm/pg-core';
 
-export const recipes = sqliteTable('recipes', {
+export const recipes = pgTable('recipes', {
 	id: text('id').primaryKey(),
 	// Points at recipe_versions.id. Not a declared FK: the two tables reference
 	// each other, and the pair is always written inside one transaction.
 	currentVersionId: text('current_version_id').notNull(),
 	tags: text('tags').notNull().default('[]'),
 	photoPath: text('photo_path'),
-	archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+	archived: boolean('archived').notNull().default(false),
 	createdAt: text('created_at').notNull(),
 	updatedAt: text('updated_at').notNull()
 });
 
 /** IMMUTABLE: insert only. */
-export const recipeVersions = sqliteTable(
+export const recipeVersions = pgTable(
 	'recipe_versions',
 	{
 		id: text('id').primaryKey(),
@@ -23,8 +23,8 @@ export const recipeVersions = sqliteTable(
 			.references(() => recipes.id, { onDelete: 'cascade' }),
 		versionNumber: integer('version_number').notNull(),
 		title: text('title').notNull(),
-		servings: real('servings'),
-		yieldG: real('yield_g'),
+		servings: doublePrecision('servings'),
+		yieldG: doublePrecision('yield_g'),
 		ingredients: text('ingredients').notNull(),
 		steps: text('steps').notNull(),
 		notes: text('notes'),
@@ -35,7 +35,7 @@ export const recipeVersions = sqliteTable(
 	(t) => [unique().on(t.recipeId, t.versionNumber), index('recipe_versions_recipe_idx').on(t.recipeId)]
 );
 
-export const foods = sqliteTable(
+export const foods = pgTable(
 	'foods',
 	{
 		id: text('id').primaryKey(),
@@ -49,7 +49,7 @@ export const foods = sqliteTable(
 );
 
 /** The meal plan: one recipe on one calendar day. Refers to the recipe, so it always shows the current version. */
-export const planEntries = sqliteTable(
+export const planEntries = pgTable(
 	'plan_entries',
 	{
 		id: text('id').primaryKey(),
@@ -59,9 +59,9 @@ export const planEntries = sqliteTable(
 			.notNull()
 			.references(() => recipes.id, { onDelete: 'cascade' }),
 		/** null: the recipe as written. */
-		servings: real('servings'),
+		servings: doublePrecision('servings'),
 		position: integer('position').notNull(),
-		shopped: integer('shopped', { mode: 'boolean' }).notNull().default(false),
+		shopped: boolean('shopped').notNull().default(false),
 		createdAt: text('created_at').notNull()
 	},
 	(t) => [index('plan_entries_date_idx').on(t.date)]
@@ -70,26 +70,26 @@ export const planEntries = sqliteTable(
 // ---- Grocery list (spec 4.11). The list is computed from the plan; these hold only what cannot be derived. ----
 
 /** Items typed in by hand. */
-export const groceryManual = sqliteTable('grocery_manual', {
+export const groceryManual = pgTable('grocery_manual', {
 	id: text('id').primaryKey(),
 	name: text('name').notNull(),
 	createdAt: text('created_at').notNull()
 });
 
 /** Ticks. `key` is an item key or `manual:<id>`; `sig` is the amount the tick was made for. */
-export const groceryChecks = sqliteTable('grocery_checks', {
+export const groceryChecks = pgTable('grocery_checks', {
 	key: text('key').primaryKey(),
 	sig: text('sig').notNull(),
 	// Unticking keeps the row, so the later of two changes can win when they arrive out of order.
-	checked: integer('checked', { mode: 'boolean' }).notNull(),
+	checked: boolean('checked').notNull(),
 	checkedAt: text('checked_at').notNull()
 });
 
 /** Things that are always in the house, left off the list unless `needed` for this shop. */
-export const pantryStaples = sqliteTable('pantry_staples', {
+export const pantryStaples = pgTable('pantry_staples', {
 	key: text('key').primaryKey(),
 	name: text('name').notNull(),
-	needed: integer('needed', { mode: 'boolean' }).notNull().default(false),
+	needed: boolean('needed').notNull().default(false),
 	createdAt: text('created_at').notNull()
 });
 
@@ -98,7 +98,7 @@ export const pantryStaples = sqliteTable('pantry_staples', {
  * per normalised ingredient name. Suggested by the LLM; a 'manual' row is the
  * user's own choice and is never overwritten.
  */
-export const groceryTerms = sqliteTable('grocery_terms', {
+export const groceryTerms = pgTable('grocery_terms', {
 	nameKey: text('name_key').primaryKey(),
 	canonical: text('canonical').notNull(),
 	aisle: text('aisle').notNull(),

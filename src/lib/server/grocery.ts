@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import { addDays, localDay } from '$lib/dates';
 import { normalizeName } from '$lib/food-sources';
 import { AISLES, buildGroceryList, contributions, finishShopping, manualKey, namesWithoutTerm, type GroceryData, type GroceryTerm } from '$lib/grocery';
@@ -23,8 +23,8 @@ type Reader = Pick<typeof db, 'select'>;
  * entry from `from` on that has not been shopped for, at the planned size,
  * plus manual items, ticks, staples and shopping names.
  */
-export function groceryData(from: string, q: Reader = db): GroceryData {
-	const planned = q
+export async function groceryData(from: string, q: Reader = db): Promise<GroceryData> {
+	const planned = await q
 		.select({
 			id: planEntries.id,
 			date: planEntries.date,
@@ -38,8 +38,7 @@ export function groceryData(from: string, q: Reader = db): GroceryData {
 		.innerJoin(recipes, eq(recipes.id, planEntries.recipeId))
 		.innerJoin(recipeVersions, eq(recipeVersions.id, recipes.currentVersionId))
 		.where(and(eq(planEntries.shopped, false), gte(planEntries.date, from)))
-		.orderBy(asc(planEntries.date), asc(planEntries.position), asc(planEntries.createdAt))
-		.all();
+		.orderBy(asc(planEntries.date), asc(planEntries.position), asc(planEntries.createdAt));
 
 	return {
 		contributions: planned.flatMap((p) =>
@@ -50,16 +49,14 @@ export function groceryData(from: string, q: Reader = db): GroceryData {
 				ingredients: Ingredient.array().parse(JSON.parse(p.ingredients))
 			})
 		),
-		manual: q.select({ id: groceryManual.id, name: groceryManual.name }).from(groceryManual).orderBy(asc(groceryManual.createdAt)).all(),
-		checks: q
+		manual: await q.select({ id: groceryManual.id, name: groceryManual.name }).from(groceryManual).orderBy(asc(groceryManual.createdAt)),
+		checks: await q
 			.select({ key: groceryChecks.key, sig: groceryChecks.sig, checked: groceryChecks.checked, at: groceryChecks.checkedAt })
-			.from(groceryChecks)
-			.all(),
-		staples: q.select({ key: pantryStaples.key, name: pantryStaples.name, needed: pantryStaples.needed }).from(pantryStaples).all(),
-		terms: q
+			.from(groceryChecks),
+		staples: await q.select({ key: pantryStaples.key, name: pantryStaples.name, needed: pantryStaples.needed }).from(pantryStaples),
+		terms: (await q
 			.select({ name_key: termsTable.nameKey, canonical: termsTable.canonical, aisle: termsTable.aisle })
-			.from(termsTable)
-			.all()
+			.from(termsTable))
 			// A section this version does not know (an older backup, a renamed section) falls under Other.
 			.map((t): GroceryTerm => ({ ...t, aisle: AISLES.find((a) => a === t.aisle) ?? 'other' }))
 	};
@@ -71,43 +68,39 @@ export function earliestToday(): string {
 }
 
 /** Records ticks made or taken back. For each item the latest change wins, whatever order they arrive in. */
-export function setChecks({ changes }: GroceryChecksRequest): void {
-	db.transaction((tx) => {
+export async function setChecks({ changes }: GroceryChecksRequest): Promise<void> {
+	await db.transaction(async (tx) => {
 		for (const c of changes) {
-			const existing = tx.select({ at: groceryChecks.checkedAt }).from(groceryChecks).where(eq(groceryChecks.key, c.key)).get();
-			if (existing && existing.at > c.at) continue;
 			const values = { sig: c.sig, checked: c.checked, checkedAt: c.at };
-			tx.insert(groceryChecks)
+			await tx.insert(groceryChecks)
 				.values({ key: c.key, ...values })
-				.onConflictDoUpdate({ target: groceryChecks.key, set: values })
-				.run();
+				.onConflictDoUpdate({ target: groceryChecks.key, set: values, setWhere: lte(groceryChecks.checkedAt, c.at) });
 		}
 	});
 }
 
-export function addManualItem(name: string): string {
+export async function addManualItem(name: string): Promise<string> {
 	const id = uuid();
-	db.insert(groceryManual).values({ id, name, createdAt: new Date().toISOString() }).run();
+	await db.insert(groceryManual).values({ id, name, createdAt: new Date().toISOString() });
 	return id;
 }
 
-export function removeManualItem(id: string): boolean {
-	return db.transaction((tx) => {
-		tx.delete(groceryChecks).where(eq(groceryChecks.key, manualKey(id))).run();
-		return tx.delete(groceryManual).where(eq(groceryManual.id, id)).run().changes > 0;
+export async function removeManualItem(id: string): Promise<boolean> {
+	return db.transaction(async (tx) => {
+		await tx.delete(groceryChecks).where(eq(groceryChecks.key, manualKey(id)));
+		return (await tx.delete(groceryManual).where(eq(groceryManual.id, id))).count > 0;
 	});
 }
 
-export function setStaple({ key, name, state }: SetStapleRequest): void {
+export async function setStaple({ key, name, state }: SetStapleRequest): Promise<void> {
 	if (state === 'none') {
-		db.delete(pantryStaples).where(eq(pantryStaples.key, key)).run();
+		await db.delete(pantryStaples).where(eq(pantryStaples.key, key));
 		return;
 	}
 	const needed = state === 'needed';
-	db.insert(pantryStaples)
+	await db.insert(pantryStaples)
 		.values({ key, name, needed, createdAt: new Date().toISOString() })
-		.onConflictDoUpdate({ target: pantryStaples.key, set: { needed } })
-		.run();
+		.onConflictDoUpdate({ target: pantryStaples.key, set: { needed } });
 }
 
 export interface FinishResult {
@@ -122,33 +115,33 @@ export interface FinishResult {
  * shopped for, what was bought goes, what was not stays as manual items, and
  * the ticks and "need it this time" marks start afresh.
  */
-export function finishShoppingFor({ from, through }: FinishShoppingRequest): FinishResult {
-	return db.transaction((tx) => {
-		const todo = finishShopping(buildGroceryList(groceryData(from, tx), { from, through }));
+export async function finishShoppingFor({ from, through }: FinishShoppingRequest): Promise<FinishResult> {
+	return db.transaction(async (tx) => {
+		await tx.execute(sql`LOCK TABLE plan_entries, grocery_manual, grocery_checks, pantry_staples IN SHARE ROW EXCLUSIVE MODE`);
+		const todo = finishShopping(buildGroceryList(await groceryData(from, tx), { from, through }));
 
 		const covered = and(eq(planEntries.shopped, false), gte(planEntries.date, from), through ? lte(planEntries.date, through) : undefined);
-		const entries = tx.update(planEntries).set({ shopped: true }).where(covered).run().changes;
+		const entries = (await tx.update(planEntries).set({ shopped: true }).where(covered)).count;
 
-		if (todo.delete_manual.length > 0) tx.delete(groceryManual).where(inArray(groceryManual.id, todo.delete_manual)).run();
+		if (todo.delete_manual.length > 0) await tx.delete(groceryManual).where(inArray(groceryManual.id, todo.delete_manual));
 		const now = new Date().toISOString();
-		for (const name of todo.carry_over) tx.insert(groceryManual).values({ id: uuid(), name, createdAt: now }).run();
+		for (const name of todo.carry_over) await tx.insert(groceryManual).values({ id: uuid(), name, createdAt: now });
 
-		tx.delete(groceryChecks).run();
-		tx.update(pantryStaples).set({ needed: false }).run();
+		await tx.delete(groceryChecks);
+		await tx.update(pantryStaples).set({ needed: false });
 		return { entries, carried_over: todo.carry_over.length };
 	});
 }
 
 /** The user's own name and section for an item: applies to every ingredient name behind it and is never overwritten. */
-export function setTerm({ names, canonical, aisle }: SetGroceryTermRequest): void {
+export async function setTerm({ names, canonical, aisle }: SetGroceryTermRequest): Promise<void> {
 	const createdAt = new Date().toISOString();
-	db.transaction((tx) => {
+	await db.transaction(async (tx) => {
 		for (const name of names) {
 			const values = { canonical, aisle, source: 'manual' as const };
-			tx.insert(termsTable)
+			await tx.insert(termsTable)
 				.values({ nameKey: normalizeName(name), ...values, createdAt })
-				.onConflictDoUpdate({ target: termsTable.nameKey, set: values })
-				.run();
+				.onConflictDoUpdate({ target: termsTable.nameKey, set: values });
 		}
 	});
 }
@@ -181,10 +174,10 @@ export function isTidying(): boolean {
  * Returns whether a run is in progress. Until it is done, and whenever it
  * fails, the list simply shows those names as written.
  */
-export function queueTidy(): boolean {
+export function queueTidy(data: GroceryData): boolean {
 	if (tidying) return true;
 	if (retryAt > Date.now()) return false;
-	if (namesToTidy(groceryData(earliestToday())).length === 0) return false;
+	if (namesToTidy(data).length === 0) return false;
 
 	tidying = true;
 	void tidy()
@@ -198,7 +191,7 @@ export function queueTidy(): boolean {
 
 async function tidy(): Promise<void> {
 	for (let batch = 0; batch < TIDY_MAX_BATCHES; batch++) {
-		const data = groceryData(earliestToday());
+		const data = await groceryData(earliestToday());
 		const names = namesToTidy(data).slice(0, TIDY_BATCH);
 		if (names.length === 0) return;
 		if (!llmLimiter.hit('grocery-tidy')) throw new Error('too many assistant requests this hour');
@@ -213,13 +206,12 @@ async function tidy(): Promise<void> {
 		}
 
 		const createdAt = new Date().toISOString();
-		db.transaction((tx) => {
+		await db.transaction(async (tx) => {
 			for (const t of terms) {
 				// Never over a name that got one meanwhile, least of all the user's own.
-				tx.insert(termsTable)
+				await tx.insert(termsTable)
 					.values({ nameKey: t.name_key, canonical: t.canonical, aisle: t.aisle, source: 'llm', createdAt })
-					.onConflictDoNothing()
-					.run();
+					.onConflictDoNothing();
 			}
 		});
 	}

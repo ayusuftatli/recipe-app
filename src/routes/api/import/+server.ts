@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { checkExport, ExportFile } from '$lib/backup';
-import { importAll, isEmpty } from '$lib/server/backup';
+import { importAll } from '$lib/server/backup';
 import { readBody } from '$lib/server/http';
 import type { RequestHandler } from './$types';
 
@@ -14,6 +14,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	if (problems.length > 0) error(400, `This backup is not consistent: ${problems.join('; ')}`);
 
 	const force = url.searchParams.get('force') === 'true';
-	if (!force && !isEmpty()) error(409, 'There is already data here. Restoring replaces all of it.');
-	return json(importAll(data, force));
+	const result = await importAll(data, force);
+	if (!result) error(409, 'There is already data here. Restoring replaces all of it.');
+	return json(result);
 };

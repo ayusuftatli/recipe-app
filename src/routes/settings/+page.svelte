@@ -100,7 +100,7 @@
 <p class="muted hint">The JSON file holds all recipes, versions and foods, the meal plan and the grocery list. Photos are not included.</p>
 <div class="row">
 	<a class="btn" href="/api/export" download>Download backup (JSON)</a>
-	<a class="btn" href="/api/export/db" download>Download database</a>
+	<a class="btn" href="/api/export/db" download>Download PostgreSQL backup</a>
 </div>
 
 <h3>Restore</h3>

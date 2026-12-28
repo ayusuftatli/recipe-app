@@ -1,10 +1,11 @@
+import { building } from '$app/environment';
 import { redirect, type Handle, type ServerInit } from '@sveltejs/kit';
 import { runMigrations } from '$lib/server/db';
 import { SESSION_COOKIE, verifySessionToken } from '$lib/server/auth';
 
 // adapter-node awaits init() before the server starts listening.
-export const init: ServerInit = () => {
-	runMigrations();
+export const init: ServerInit = async () => {
+	if (!building) await runMigrations();
 };
 
 // /offline is a static shell with no data in it; the recipes it shows come from the device.

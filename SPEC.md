@@ -14,7 +14,7 @@ its acceptance criteria.
 
 - **Personal use only.** One user, one password. No multi-user, households,
   sharing or social features.
-- **Lightweight.** One Railway service, one SQLite file, minimal dependencies.
+- **Lightweight.** One app service and PostgreSQL on Railway.
   Do not add a dependency when a few lines of code will do.
 - **Versions are immutable.** A `recipe_versions` row is never updated or
   deleted. Every edit inserts a new version.
@@ -34,7 +34,7 @@ its acceptance criteria.
 |---|---|
 | Language | TypeScript (strict mode) |
 | App framework | SvelteKit with `@sveltejs/adapter-node` (UI + API routes in one app) |
-| Database | SQLite via `better-sqlite3` |
+| Database | PostgreSQL via `postgres` |
 | ORM / migrations | Drizzle ORM + drizzle-kit |
 | Validation / shared types | Zod (one schema used by API, UI and LLM output) |
 | LLM | OpenRouter (OpenAI-compatible chat completions API) |
@@ -42,7 +42,7 @@ its acceptance criteria.
 | PWA | `@vite-pwa/sveltekit` (service worker + manifest) |
 | Offline storage | IndexedDB (via `idb`) |
 | Tests | Vitest (required for scaling and nutrition math) |
-| Hosting | Railway, single service, volume mounted at `/data` |
+| Hosting | Railway app and PostgreSQL, photos on a volume at `/data` |
 
 ---
 
@@ -56,7 +56,7 @@ recipes
   current_version_id  TEXT NOT NULL         -- -> recipe_versions.id
   tags                TEXT NOT NULL DEFAULT '[]'   -- JSON array of strings (not versioned)
   photo_path          TEXT                  -- relative to PHOTO_DIR, nullable
-  archived            INTEGER NOT NULL DEFAULT 0
+  archived            BOOLEAN NOT NULL DEFAULT false
   created_at          TEXT NOT NULL         -- ISO 8601
   updated_at          TEXT NOT NULL
 
@@ -65,8 +65,8 @@ recipe_versions                             -- IMMUTABLE: insert only
   recipe_id           TEXT NOT NULL         -- -> recipes.id
   version_number      INTEGER NOT NULL      -- 1, 2, 3 ... per recipe
   title               TEXT NOT NULL
-  servings            REAL                  -- nullable (e.g. sauces)
-  yield_g             REAL                  -- optional measured final weight (after cooking loss)
+  servings            DOUBLE PRECISION      -- nullable (e.g. sauces)
+  yield_g             DOUBLE PRECISION      -- optional measured final weight (after cooking loss)
   ingredients         TEXT NOT NULL         -- JSON, see Ingredient schema
   steps               TEXT NOT NULL         -- JSON, see Step schema
   notes               TEXT
@@ -88,9 +88,9 @@ plan_entries                                -- the meal plan: one recipe on one 
   id                  TEXT PRIMARY KEY
   date                TEXT NOT NULL         -- calendar day, 'YYYY-MM-DD'
   recipe_id           TEXT NOT NULL         -- -> recipes.id, ON DELETE CASCADE
-  servings            REAL                  -- planned servings; null = the recipe as written
+  servings            DOUBLE PRECISION      -- planned servings; null = the recipe as written
   position            INTEGER NOT NULL      -- order within the day
-  shopped             INTEGER NOT NULL DEFAULT 0   -- its ingredients have been bought
+  shopped             BOOLEAN NOT NULL DEFAULT false   -- its ingredients have been bought
   created_at          TEXT NOT NULL
 
 grocery_manual                              -- items typed in by hand (M8)
@@ -101,13 +101,13 @@ grocery_manual                              -- items typed in by hand (M8)
 grocery_checks                              -- ticks on the grocery list (M8)
   key                 TEXT PRIMARY KEY      -- item key, or 'manual:<id>'
   sig                 TEXT NOT NULL         -- the amount shown when it was ticked
-  checked             INTEGER NOT NULL      -- unticking keeps the row: the later change wins
+  checked             BOOLEAN NOT NULL      -- unticking keeps the row: the later change wins
   checked_at          TEXT NOT NULL
 
 pantry_staples                              -- things that are always in the house (M8)
   key                 TEXT PRIMARY KEY      -- item key
   name                TEXT NOT NULL
-  needed              INTEGER NOT NULL DEFAULT 0   -- put back on the list for this shop
+  needed              BOOLEAN NOT NULL DEFAULT false   -- put back on the list for this shop
   created_at          TEXT NOT NULL
 
 grocery_terms                               -- shopping name and shop section per ingredient name (M9)
@@ -164,8 +164,8 @@ so the LLM output and the app can never drift apart.
 
 ### 4.1 Recipes (CRUD)
 - List: thumbnail, title, tags; search box; tag filter chips.
-- Search matches title and ingredient names (SQLite `json_each` over the
-  current version's ingredients; `LIKE` is fine at personal scale).
+- Search matches title and ingredient names (PostgreSQL `jsonb_array_elements` over the
+  current version's ingredients; `ILIKE` is fine at personal scale).
 - Detail view: photo, ingredients (grouped), steps, notes, version badge.
 - Create/edit form: same editable form used by the import review screen.
   Saving an edit asks for an optional change note and inserts a new version.
@@ -282,7 +282,7 @@ with change note "Nutrition matching".
 
 ### 4.9 Backup
 - `GET /api/export`: JSON of all recipes, all versions and foods.
-- `GET /api/export/db`: SQLite snapshot via `VACUUM INTO` a temp file.
+- `GET /api/export/db`: PostgreSQL custom archive via `pg_dump`.
 - `POST /api/import`: restore from the JSON export (refuses if the database
   is not empty unless `?force=true`).
 - Export format version 2 adds the meal plan and what is kept of the grocery
@@ -346,7 +346,8 @@ is saved: ticks, manual items, staples and the name/section cache.
 
 | Env var | Purpose |
 |---|---|
-| `DATABASE_PATH` | `/data/recipes.db` on Railway |
+| `DATABASE_URL` | Private PostgreSQL connection URL |
+| `DATABASE_PATH` | Optional SQLite source for one-time migration |
 | `PHOTO_DIR` | `/data/photos` on Railway |
 | `APP_PASSWORD` | login password |
 | `SESSION_SECRET` | 32+ random bytes |
@@ -361,10 +362,8 @@ Provide `.env.example` with all keys and no real values.
 
 ## 6. Deployment (Railway)
 
-- One service built from the repo (Nixpacks or a small Dockerfile;
-  `better-sqlite3` and `sharp` need native builds, so prefer a Dockerfile
-  based on `node:22-slim`).
-- Volume mounted at `/data`. Exactly one replica (SQLite).
+- One app service built from the Dockerfile and a private PostgreSQL service.
+- Volume mounted at `/data` for photos. One app replica.
 - Run Drizzle migrations on startup before the server listens.
 - Health check route: `GET /api/health` (no auth, returns `{ ok: true }`).
 

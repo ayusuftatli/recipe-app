@@ -1,6 +1,6 @@
 # Recipe Box
 
-Single-user recipe app (SvelteKit + SQLite). See [SPEC.md](SPEC.md) for the
+Single-user recipe app (SvelteKit + PostgreSQL). See [SPEC.md](SPEC.md) for the
 full spec and milestones.
 
 **Status:** Milestones 1 (CRUD, versions, photos, auth), 2 (LLM import), 3 (scaling), 4 (PWA, offline, cooking mode), 5 (nutrition), 6 (backup),
@@ -49,17 +49,23 @@ a connection: ticks are kept on the device and sent when it is back.
 
 **Backup** lives on the settings page: download everything as JSON
 (`GET /api/export`: all recipes, versions and foods, the meal plan and the
-grocery list's manual items, staples and shopping names) or as the SQLite file
+grocery list's manual items, staples and shopping names) or as a PostgreSQL custom archive
 (`GET /api/export/db`), and restore a JSON backup (`POST /api/import`). A
 restore into a database that already has data is refused unless you confirm
 replacing everything (`?force=true`). Photos are files on the volume and are
 not part of either backup; a restore keeps a recipe's photo only if the file
-is still there.
+is still there. Use `pg_restore --no-owner --no-acl -d empty_database file.dump`
+to restore the PostgreSQL archive into an empty database. Back up the photos separately.
 
 ## Local development
 
+Use Node 22.13+ and a running PostgreSQL instance. The database download
+requires `pg_dump` on PATH at least as new as the server. The Docker image
+includes version 18.
+
 ```sh
-cp .env.example .env     # set APP_PASSWORD and SESSION_SECRET at least
+createdb recipe_box
+cp .env.example .env     # set DATABASE_URL, APP_PASSWORD and SESSION_SECRET
 npm install
 npm run dev              # migrations run automatically on start
 ```
@@ -72,16 +78,36 @@ npm run dev              # migrations run automatically on start
 | `npm run build && npm start` | production build (adapter-node) |
 | `npm run db:generate` | create a migration after editing `src/lib/server/db/schema.ts` |
 
+Set `TEST_POSTGRES_URL` to a local PostgreSQL connection URL when running
+`npm test` to include the migration and concurrent editing test. The test
+account needs permission to create and remove a temporary database.
+
+## Upgrading from SQLite
+
+Stop the old app before transferring data. Keep the SQLite database and
+any `-wal` and `-shm` files together and back up the photo directory.
+Set `DATABASE_URL` to an empty PostgreSQL database and keep
+`DATABASE_PATH` set to the existing SQLite file for the first startup.
+On Railway this is normally `/data/recipes.db` on the existing volume.
+
+Startup applies the PostgreSQL schema, opens SQLite read-only and copies all
+eight tables, including grocery ticks. It compares all fields and checks the
+current version links before committing the rows and a marker in
+`drizzle.sqlite_import`. A missing source or nonempty destination without
+the marker stops startup. Subsequent starts skip the import, even after a
+user deletes all recipes. Unset `DATABASE_PATH` once verified. The old file
+is a point-in-time copy and receives no further writes.
+
 ## Deploying to Railway
 
 1. Create a service from this repo; Railway picks up `Dockerfile` and
    `railway.json` (health check `/api/health`, 1 replica).
-2. Add a **volume** mounted at `/data` (the database and photos live there,
-   so they survive redeploys).
+2. Add PostgreSQL to the same project and set the app's `DATABASE_URL`
+   to `${{Postgres.DATABASE_URL}}`. Keep a **volume** mounted at `/data`
+   for photos (`PHOTO_DIR=/data/photos`).
 3. Set variables: `APP_PASSWORD`, `SESSION_SECRET` (32+ random chars, e.g.
    `openssl rand -base64 48`), and `ORIGIN` (the public `https://…` URL).
-   `DATABASE_PATH` and `PHOTO_DIR` default to `/data/recipes.db` and
-   `/data/photos` in the image. Also set `ADDRESS_HEADER=X-Forwarded-For`
+   Also set `ADDRESS_HEADER=X-Forwarded-For`
    and `XFF_DEPTH=1`, so the login rate limit counts per visitor instead of
    treating everyone behind Railway's proxy as one address.
 4. For the assistant, set `OPENROUTER_API_KEY` and `LLM_MODEL` (an

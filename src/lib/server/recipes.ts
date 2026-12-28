@@ -48,24 +48,24 @@ export interface ListOptions {
 	archived?: boolean;
 }
 
-export function listRecipes({ q, tag, archived = false }: ListOptions = {}): RecipeSummary[] {
+export async function listRecipes({ q, tag, archived = false }: ListOptions = {}): Promise<RecipeSummary[]> {
 	const where: SQL[] = [eq(recipes.archived, archived)];
 	const query = q?.trim();
 	if (query) {
 		const like = `%${query.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
 		where.push(sql`(
-			${recipeVersions.title} LIKE ${like} ESCAPE '\\'
+			${recipeVersions.title} ILIKE ${like} ESCAPE '\\'
 			OR EXISTS (
-				SELECT 1 FROM json_each(${recipeVersions.ingredients}) AS i
-				WHERE json_extract(i.value, '$.name') LIKE ${like} ESCAPE '\\'
+				SELECT 1 FROM jsonb_array_elements(${recipeVersions.ingredients}::jsonb) AS i
+				WHERE i.value ->> 'name' ILIKE ${like} ESCAPE '\\'
 			)
 		)`);
 	}
 	if (tag) {
-		where.push(sql`EXISTS (SELECT 1 FROM json_each(${recipes.tags}) AS t WHERE t.value = ${tag})`);
+		where.push(sql`EXISTS (SELECT 1 FROM jsonb_array_elements_text(${recipes.tags}::jsonb) AS t WHERE t.value = ${tag})`);
 	}
 
-	return db
+	const rows = await db
 		.select({
 			id: recipes.id,
 			title: recipeVersions.title,
@@ -78,15 +78,14 @@ export function listRecipes({ q, tag, archived = false }: ListOptions = {}): Rec
 		.from(recipes)
 		.innerJoin(recipeVersions, eq(recipeVersions.id, recipes.currentVersionId))
 		.where(and(...where))
-		.orderBy(desc(recipes.updatedAt))
-		.all()
-		.map((r) => ({ ...r, tags: parseTags(r.tags) }));
+		.orderBy(desc(recipes.updatedAt));
+	return rows.map((r) => ({ ...r, tags: parseTags(r.tags) }));
 }
 
-export function allTags(): string[] {
-	const rows = db.all<{ value: string }>(
-		sql`SELECT DISTINCT t.value AS value FROM recipes, json_each(recipes.tags) AS t
-			WHERE recipes.archived = 0 ORDER BY t.value`
+export async function allTags(): Promise<string[]> {
+	const rows = await db.execute<{ value: string }>(
+		sql`SELECT DISTINCT t.value AS value FROM recipes, jsonb_array_elements_text(recipes.tags::jsonb) AS t
+			WHERE NOT recipes.archived ORDER BY t.value`
 	);
 	return rows.map((r) => r.value);
 }
@@ -103,33 +102,27 @@ function toDetail(row: { recipe: RecipeRow; version: VersionRow }): RecipeDetail
 	};
 }
 
-function getRecipeRow(id: string): RecipeRow | undefined {
-	return db.select().from(recipes).where(eq(recipes.id, id)).get();
-}
-
-export function getRecipe(id: string): RecipeDetail | null {
-	const row = db
+export async function getRecipe(id: string): Promise<RecipeDetail | null> {
+	const [row] = await db
 		.select({ recipe: recipes, version: recipeVersions })
 		.from(recipes)
 		.innerJoin(recipeVersions, eq(recipeVersions.id, recipes.currentVersionId))
-		.where(eq(recipes.id, id))
-		.get();
+		.where(eq(recipes.id, id));
 	return row ? toDetail(row) : null;
 }
 
 /** Every non-archived recipe with its current version (the offline copy). */
-export function listCurrentRecipes(): RecipeDetail[] {
-	return db
+export async function listCurrentRecipes(): Promise<RecipeDetail[]> {
+	const rows = await db
 		.select({ recipe: recipes, version: recipeVersions })
 		.from(recipes)
 		.innerJoin(recipeVersions, eq(recipeVersions.id, recipes.currentVersionId))
 		.where(eq(recipes.archived, false))
-		.orderBy(desc(recipes.updatedAt))
-		.all()
-		.map(toDetail);
+		.orderBy(desc(recipes.updatedAt));
+	return rows.map(toDetail);
 }
 
-export function listVersions(recipeId: string): VersionMeta[] {
+export async function listVersions(recipeId: string): Promise<VersionMeta[]> {
 	return db
 		.select({
 			id: recipeVersions.id,
@@ -140,16 +133,14 @@ export function listVersions(recipeId: string): VersionMeta[] {
 		})
 		.from(recipeVersions)
 		.where(eq(recipeVersions.recipeId, recipeId))
-		.orderBy(desc(recipeVersions.versionNumber))
-		.all();
+		.orderBy(desc(recipeVersions.versionNumber));
 }
 
-export function getVersion(recipeId: string, versionNumber: number): RecipeVersion | null {
-	const row = db
+export async function getVersion(recipeId: string, versionNumber: number): Promise<RecipeVersion | null> {
+	const [row] = await db
 		.select()
 		.from(recipeVersions)
-		.where(and(eq(recipeVersions.recipeId, recipeId), eq(recipeVersions.versionNumber, versionNumber)))
-		.get();
+		.where(and(eq(recipeVersions.recipeId, recipeId), eq(recipeVersions.versionNumber, versionNumber)));
 	return row ? toVersion(row) : null;
 }
 
@@ -172,21 +163,20 @@ function versionValues(recipeId: string, versionNumber: number, draft: RecipeDra
 }
 
 /** Creates a recipe and its version 1. */
-export function createRecipe(draft: RecipeDraft, tags: string[], changeNote?: string): string {
+export async function createRecipe(draft: RecipeDraft, tags: string[], changeNote?: string): Promise<string> {
 	const now = new Date().toISOString();
 	const recipeId = uuid();
 	const version = versionValues(recipeId, 1, draft, changeNote, now);
-	db.transaction((tx) => {
-		tx.insert(recipes)
+	await db.transaction(async (tx) => {
+		await tx.insert(recipes)
 			.values({
 				id: recipeId,
 				currentVersionId: version.id,
 				tags: JSON.stringify(uniqueTags(tags)),
 				createdAt: now,
 				updatedAt: now
-			})
-			.run();
-		tx.insert(recipeVersions).values(version).run();
+			});
+		await tx.insert(recipeVersions).values(version);
 	});
 	return recipeId;
 }
@@ -198,84 +188,79 @@ export interface SaveResult {
 }
 
 /** Inserts a new version (if the content changed) and updates the tags. */
-export function saveRecipe(recipeId: string, draft: RecipeDraft, tags: string[], changeNote?: string): SaveResult | null {
-	return db.transaction((tx) => {
-		const current = tx
-			.select({ version: recipeVersions })
-			.from(recipes)
-			.innerJoin(recipeVersions, eq(recipeVersions.id, recipes.currentVersionId))
-			.where(eq(recipes.id, recipeId))
-			.get();
-		if (!current) return null;
+export async function saveRecipe(recipeId: string, draft: RecipeDraft, tags: string[], changeNote?: string): Promise<SaveResult | null> {
+	return db.transaction(async (tx) => {
+		// Read the version in a separate statement after the lock. A concurrent
+		// save can create a version that wasn't visible when we started waiting.
+		const [recipe] = await tx.select().from(recipes).where(eq(recipes.id, recipeId)).for('update');
+		if (!recipe) return null;
+		const [current] = await tx.select().from(recipeVersions).where(eq(recipeVersions.id, recipe.currentVersionId));
+		if (!current) throw new Error('Missing current recipe version');
 
 		const now = new Date().toISOString();
-		const currentVersion = toVersion(current.version);
+		const currentVersion = toVersion(current);
 		const newTags = JSON.stringify(uniqueTags(tags));
 		draft = { ...draft, ingredients: dropStaleFoodIds(currentVersion.ingredients, draft.ingredients) };
 
 		if (sameContent(versionToDraft(currentVersion), draft)) {
-			tx.update(recipes).set({ tags: newTags, updatedAt: now }).where(eq(recipes.id, recipeId)).run();
+			await tx.update(recipes).set({ tags: newTags, updatedAt: now }).where(eq(recipes.id, recipeId));
 			return { version_number: currentVersion.version_number, created: false };
 		}
 
-		const next = latestVersionNumber(tx, recipeId) + 1;
+		const next = (await latestVersionNumber(tx, recipeId)) + 1;
 		const version = versionValues(recipeId, next, draft, changeNote, now);
-		tx.insert(recipeVersions).values(version).run();
-		tx.update(recipes)
+		await tx.insert(recipeVersions).values(version);
+		await tx.update(recipes)
 			.set({ currentVersionId: version.id, tags: newTags, updatedAt: now })
-			.where(eq(recipes.id, recipeId))
-			.run();
+			.where(eq(recipes.id, recipeId));
 		return { version_number: next, created: true };
 	});
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-function latestVersionNumber(tx: Tx, recipeId: string): number {
-	const row = tx
+async function latestVersionNumber(tx: Tx, recipeId: string): Promise<number> {
+	const [row] = await tx
 		.select({ max: sql<number>`max(${recipeVersions.versionNumber})` })
 		.from(recipeVersions)
-		.where(eq(recipeVersions.recipeId, recipeId))
-		.get();
+		.where(eq(recipeVersions.recipeId, recipeId));
 	return row?.max ?? 0;
 }
 
 /** Restoring = inserting a new version that copies the old one's content. */
-export function restoreVersion(recipeId: string, versionNumber: number): number | null {
-	return db.transaction((tx) => {
-		const recipe = tx.select().from(recipes).where(eq(recipes.id, recipeId)).get();
-		const old = tx
+export async function restoreVersion(recipeId: string, versionNumber: number): Promise<number | null> {
+	return db.transaction(async (tx) => {
+		const [recipe] = await tx.select().from(recipes).where(eq(recipes.id, recipeId)).for('update');
+		const [old] = await tx
 			.select()
 			.from(recipeVersions)
-			.where(and(eq(recipeVersions.recipeId, recipeId), eq(recipeVersions.versionNumber, versionNumber)))
-			.get();
+			.where(and(eq(recipeVersions.recipeId, recipeId), eq(recipeVersions.versionNumber, versionNumber)));
 		if (!recipe || !old) return null;
 
 		const now = new Date().toISOString();
-		const next = latestVersionNumber(tx, recipeId) + 1;
+		const next = (await latestVersionNumber(tx, recipeId)) + 1;
 		const version = versionValues(recipeId, next, versionToDraft(toVersion(old)), `Restored from v${versionNumber}`, now);
-		tx.insert(recipeVersions).values(version).run();
-		tx.update(recipes).set({ currentVersionId: version.id, updatedAt: now }).where(eq(recipes.id, recipeId)).run();
+		await tx.insert(recipeVersions).values(version);
+		await tx.update(recipes).set({ currentVersionId: version.id, updatedAt: now }).where(eq(recipes.id, recipeId));
 		return next;
 	});
 }
 
-export function patchRecipe(recipeId: string, patch: { tags?: string[]; archived?: boolean }): boolean {
+export async function patchRecipe(recipeId: string, patch: { tags?: string[]; archived?: boolean }): Promise<boolean> {
 	const set: Partial<typeof recipes.$inferInsert> = { updatedAt: new Date().toISOString() };
 	if (patch.tags) set.tags = JSON.stringify(uniqueTags(patch.tags));
 	if (patch.archived !== undefined) set.archived = patch.archived;
-	return db.update(recipes).set(set).where(eq(recipes.id, recipeId)).run().changes > 0;
+	return (await db.update(recipes).set(set).where(eq(recipes.id, recipeId))).count > 0;
 }
 
 /** Sets the photo and returns the previous photo path (so its files can be removed). */
-export function setPhoto(recipeId: string, photoPath: string | null): { previous: string | null } | null {
-	const row = getRecipeRow(recipeId);
-	if (!row) return null;
-	db.update(recipes)
-		.set({ photoPath, updatedAt: new Date().toISOString() })
-		.where(eq(recipes.id, recipeId))
-		.run();
-	return { previous: row.photoPath };
+export async function setPhoto(recipeId: string, photoPath: string | null): Promise<{ previous: string | null } | null> {
+	return db.transaction(async (tx) => {
+		const [row] = await tx.select().from(recipes).where(eq(recipes.id, recipeId)).for('update');
+		if (!row) return null;
+		await tx.update(recipes).set({ photoPath, updatedAt: new Date().toISOString() }).where(eq(recipes.id, recipeId));
+		return { previous: row.photoPath };
+	});
 }
 
 /**
@@ -283,9 +268,7 @@ export function setPhoto(recipeId: string, photoPath: string | null): { previous
  * go with it through the FK's ON DELETE CASCADE — history is never edited,
  * only dropped together with the recipe it belongs to.
  */
-export function hardDeleteRecipe(recipeId: string): { photo_path: string | null } | null {
-	const row = getRecipeRow(recipeId);
-	if (!row) return null;
-	db.delete(recipes).where(eq(recipes.id, recipeId)).run();
-	return { photo_path: row.photoPath };
+export async function hardDeleteRecipe(recipeId: string): Promise<{ photo_path: string | null } | null> {
+	const [row] = await db.delete(recipes).where(eq(recipes.id, recipeId)).returning({ photo_path: recipes.photoPath });
+	return row ?? null;
 }

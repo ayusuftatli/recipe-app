@@ -6,5 +6,5 @@ import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request }) => {
 	const { name } = await readBody(request, AddManualItemRequest);
-	return json({ id: addManualItem(name) }, { status: 201 });
+	return json({ id: await addManualItem(name) }, { status: 201 });
 };
