@@ -2,7 +2,7 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import Icon from '$lib/components/Icon.svelte';
 	import TabBar from '$lib/components/TabBar.svelte';
 	import { syncOffline } from '$lib/offline';
@@ -11,6 +11,7 @@
 	let { children } = $props();
 
 	const path = $derived(page.url.pathname);
+	const selectedPath = $derived(navigating.to?.url.pathname ?? path);
 	const offlinePage = $derived(path === OFFLINE_PATH);
 	/** The top-level pages share a tab bar at the bottom of the screen. */
 	const TABS = [
@@ -90,7 +91,7 @@
 			<a href="/" class="wordmark"><Icon name="book" size={25} /> Recipe Box</a>
 			<nav aria-label="Main">
 				{#each TABS as tab}
-					{@const active = path === tab.href || (tab.href === '/' && path.startsWith('/recipes/'))}
+					{@const active = selectedPath === tab.href || (tab.href === '/' && selectedPath.startsWith('/recipes/'))}
 					<a href={tab.href} aria-current={active ? 'page' : undefined}>
 						<Icon name={tab.icon} /> {tab.route === '/plan' ? 'Meal plan' : tab.label}
 					</a>
@@ -105,7 +106,7 @@
 					{/each}
 				</nav>
 			{/if}
-			<a class="settings" href="/settings" aria-current={path === '/settings' ? 'page' : undefined}><Icon name="settings" /> Settings</a>
+			<a class="settings" href="/settings" aria-current={selectedPath === '/settings' ? 'page' : undefined}><Icon name="settings" /> Settings</a>
 		</aside>
 	{/if}
 	<header class:topLevel={!sub && !offlinePage}>
@@ -143,7 +144,7 @@
 </main>
 
 {#if tabbed}
-	<TabBar tabs={TABS.map((t) => ({ ...t, current: page.route.id === t.route }))} />
+	<TabBar tabs={TABS.map((t) => ({ ...t, current: selectedPath === t.route }))} />
 {/if}
 
 <style>

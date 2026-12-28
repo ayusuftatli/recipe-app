@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAfterNavigation } from '$lib/refresh';
 	import Icon from '$lib/components/Icon.svelte';
 	import NutritionPanel from '$lib/components/NutritionPanel.svelte';
 	import PlanDaySheet from '$lib/components/PlanDaySheet.svelte';
@@ -27,7 +27,7 @@
 			body: JSON.stringify({ draft, tags: recipe.tags, change_note: changeNote })
 		});
 		if (!res.ok) throw new Error(`Save failed (${res.status})`);
-		await invalidateAll();
+		await refreshAfterNavigation();
 	}
 </script>
 
@@ -78,7 +78,7 @@
 		onClose={() => (planning = null)}
 	/>
 {/if}
-<NutritionPanel recipeId={recipe.id} version={recipe.current} foods={data.foods} matching={data.matching} onChanged={invalidateAll} />
+<NutritionPanel recipeId={recipe.id} version={recipe.current} foods={data.foods} matching={data.matching} onChanged={refreshAfterNavigation} />
 
 <form method="POST" action={recipe.archived ? '?/unarchive' : '?/archive'} use:enhance class="archive-form">
 	<button class="link-btn quiet" type="submit">{recipe.archived ? 'Unarchive this recipe' : 'Archive this recipe'}</button>

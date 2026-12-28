@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAfterNavigation } from '$lib/refresh';
 	import { clearOffline } from '$lib/offline';
 
 	let { data, form } = $props();
@@ -46,7 +46,7 @@
 				restoreMessage =
 					`Restored ${data.recipes} recipes, ${data.versions} versions, ${data.foods} foods and ${data.plan} planned meals.` +
 					(data.photos_missing ? ` ${data.photos_missing} recipes came back without their photo (photos are not in the backup).` : '');
-				await invalidateAll();
+				await refreshAfterNavigation();
 			}
 		} catch {
 			restoreError = 'Network error. Are you online?';

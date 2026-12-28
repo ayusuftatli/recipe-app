@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import Icon from '$lib/components/Icon.svelte';
 	import RecipeCard from '$lib/components/RecipeCard.svelte';
 	import { photoUrl } from '$lib/format';
@@ -19,6 +19,9 @@
 	}
 
 	let timer: ReturnType<typeof setTimeout> | undefined;
+
+	// Cancel the debounce as soon as the user follows a link, before the next page loads.
+	beforeNavigate(() => clearTimeout(timer));
 
 	const filtered = $derived(Boolean(data.q || data.tag));
 

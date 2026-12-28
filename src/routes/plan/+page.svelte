@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { MediaQuery } from 'svelte/reactivity';
 	import { onMount } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAfterNavigation } from '$lib/refresh';
 	import Icon from '$lib/components/Icon.svelte';
 	import RecipePicker from '$lib/components/RecipePicker.svelte';
 	import RecipeThumb from '$lib/components/RecipeThumb.svelte';
@@ -48,7 +48,7 @@
 				body: body === undefined ? undefined : JSON.stringify(body)
 			});
 			if (!res.ok) throw new Error(`The plan could not be changed (${res.status}).`);
-			await invalidateAll();
+			await refreshAfterNavigation();
 			return true;
 		} catch (e) {
 			error = e instanceof TypeError ? 'Network error. Are you online?' : e instanceof Error ? e.message : 'The plan could not be changed.';

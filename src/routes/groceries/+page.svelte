@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAfterNavigation } from '$lib/refresh';
 	import GroceryList from '$lib/components/GroceryList.svelte';
 	import GroceryRangeChips from '$lib/components/GroceryRangeChips.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -58,7 +58,7 @@
 	async function change(path: string, body: unknown, method: 'POST' | 'PUT' | 'DELETE' = 'POST'): Promise<boolean> {
 		busy = true;
 		const ok = await post(path, body, method);
-		if (ok) await invalidateAll();
+		if (ok) await refreshAfterNavigation();
 		busy = false;
 		return ok;
 	}
@@ -102,7 +102,7 @@
 				// Offline or the server is restarting: stop asking; the next visit picks it up.
 			}
 			tidying = false;
-			await invalidateAll();
+			await refreshAfterNavigation();
 		}, 2000);
 		return () => clearInterval(timer);
 	});
