@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { navigating, page } from '$app/state';
-	import { collectionHref, selectedTags, toggleTag } from '$lib/collection';
+	import { browseHref, readSelection } from '$lib/filters';
 	import Icon from '$lib/components/Icon.svelte';
 	import TabBar from '$lib/components/TabBar.svelte';
 	import { syncOffline } from '$lib/offline';
@@ -21,9 +21,8 @@
 		{ route: '/groceries', href: '/groceries', label: 'Groceries', icon: 'cart' }
 	] as const;
 	const addRecipe = { href: '/recipes/new', label: 'Add recipe', icon: 'plus' } as const;
-	const activeTags = $derived(selectedTags(page.url.searchParams));
-	const chapterHref = (tag?: string) => collectionHref({ q: page.url.searchParams.get('q') ?? '', tag: tag ? toggleTag(activeTags, tag) : [] });
-	const chapters = $derived((path === '/' ? page.data.tags ?? [] : []) as string[]);
+	const chapters = $derived(page.data.chapters ?? []);
+	const selection = $derived(page.state.selection ?? readSelection(page.url.searchParams));
 	const split = $derived(page.route.id === '/recipes/[id]' && !page.error && !!page.data.collection);
 	const tabbed = $derived(!page.error && TABS.some((t) => t.route === page.route.id));
 	let online = $state(true);
@@ -32,6 +31,7 @@
 	/** Pages below the list get a back arrow to their parent and say where you are. */
 	const sub = $derived.by((): { back: string; backLabel: string; label: string } | null => {
 		switch (page.route.id) {
+			case '/chapters': return { back: '/', backLabel: 'Back to recipes', label: 'Chapters' };
 			case '/recipes/new':
 				return {
 					back: TABS.find((tab) => tab.href === cameFrom)?.href ?? '/',
@@ -39,7 +39,7 @@
 					label: 'New recipe'
 				};
 			case '/recipes/[id]':
-				return { back: split ? collectionHref(page.data.collection) : '/', backLabel: 'Back to recipes', label: '' };
+				return { back: split ? browseHref(page.data.collection.q, selection) : '/', backLabel: 'Back to recipes', label: '' };
 			case '/recipes/[id]/edit':
 				return { back: recipeHref, backLabel: 'Back to the recipe', label: 'Edit recipe' };
 			case '/recipes/[id]/history':
@@ -102,22 +102,21 @@
 				{#each TABS as tab}
 					{@const active = selectedPath === tab.href || (tab.href === '/' && selectedPath.startsWith('/recipes/') && selectedPath !== addRecipe.href)}
 					<a href={tab.href} aria-current={active ? 'page' : undefined}>
-						<Icon name={tab.icon} /> {tab.route === '/plan' ? 'Meal plan' : tab.label}
+						<Icon name={tab.icon} /> {tab.route === '/plan' ? 'Meal plan' : tab.route === '/' ? 'Cookbook' : 'Grocery list'}
 					</a>
 				{/each}
 				<a class="add-recipe" href={addRecipe.href} aria-current={selectedPath === addRecipe.href ? 'page' : undefined}>
 					<Icon name={addRecipe.icon} /> {addRecipe.label}
 				</a>
 			</nav>
-			{#if chapters.length}
-				<nav aria-label="Chapters" class="chapters">
-					<div class="eyebrow">Chapters</div>
-					<a href={chapterHref()} aria-current={!activeTags.length ? 'true' : undefined}>All</a>
-					{#each chapters as tag}
-						<a href={chapterHref(tag)} aria-current={activeTags.includes(tag) ? 'true' : undefined}>{tag}</a>
-					{/each}
-				</nav>
-			{/if}
+			<nav aria-label="Chapters" class="chapters">
+				<div class="eyebrow">Chapters</div>
+				{#each chapters.slice(0, 5) as chapter}
+					<a href={browseHref('', { chapter: chapter.id })} aria-current={selection.chapter === chapter.id ? 'true' : undefined}>{chapter.name}</a>
+				{/each}
+				<a href="/chapters">View all chapters</a>
+				<a href="/chapters?new=manual">+ New chapter</a>
+			</nav>
 			<a class="settings" href="/settings" aria-current={selectedPath === '/settings' ? 'page' : undefined}><Icon name="settings" /> Settings</a>
 		</aside>
 	{/if}

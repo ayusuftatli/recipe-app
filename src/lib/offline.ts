@@ -15,7 +15,7 @@ interface OfflineDb extends DBSchema {
 	thumbs: { key: string; value: Blob };
 	plan: { key: string; value: PlanEntry };
 	/** Single records by name; 'grocery' is what the grocery list is built from. */
-	state: { key: string; value: GroceryData };
+	state: { key: string; value: GroceryData | OfflineSync['chapters'] };
 	/** Ticks that have not reached the server yet, by item key. */
 	outbox: { key: string; value: GroceryCheck };
 }
@@ -48,13 +48,19 @@ export function syncOffline(): Promise<boolean> {
 	return (syncing ??= sync().finally(() => (syncing = undefined)));
 }
 
+// A navigation may already be fetching an older snapshot when a write completes.
+export async function syncAfterWrite() {
+	if (syncing) await syncing.catch(() => false);
+	return syncOffline();
+}
+
 async function sync(): Promise<boolean> {
 	// First, so that what comes back already has the ticks made on this device.
 	await flushChecks().catch(() => false);
 
 	const res = await fetch('/api/sync');
 	if (!res.ok) return false;
-	const { recipes, plan, grocery } = (await res.json()) as OfflineSync;
+	const { recipes, plan, chapters, grocery } = (await res.json()) as OfflineSync;
 	const d = await db();
 
 	const wanted = new Set(recipes.flatMap((r) => (r.photo_path ? [r.photo_path] : [])));
@@ -82,11 +88,13 @@ async function sync(): Promise<boolean> {
 	await planStore.clear();
 	for (const e of plan) await planStore.put(e);
 	await tx.objectStore('state').put(grocery, GROCERY);
+	await tx.objectStore('state').put(chapters ?? [], 'chapters');
 	await tx.done;
 	return true;
 }
 
 export interface OfflineCopy {
+	chapters: OfflineSync['chapters'];
 	/** Most recently updated first. */
 	recipes: RecipeDetail[];
 	thumbs: Map<string, Blob>;
@@ -100,10 +108,11 @@ export interface OfflineCopy {
 
 export async function loadOffline(): Promise<OfflineCopy> {
 	const d = await db();
-	const [recipes, names, plan, grocery, pending] = await Promise.all([
+	const [recipes, names, plan, chapters, grocery, pending] = await Promise.all([
 		d.getAll('recipes'),
 		d.getAllKeys('thumbs'),
 		d.getAll('plan'),
+		d.get('state', 'chapters'),
 		d.get('state', GROCERY),
 		d.getAll('outbox')
 	]);
@@ -115,7 +124,7 @@ export async function loadOffline(): Promise<OfflineCopy> {
 	});
 	recipes.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 	plan.sort((a, b) => a.date.localeCompare(b.date) || a.position - b.position);
-	return { recipes, thumbs, plan, grocery: grocery ?? null, pending };
+	return { recipes, thumbs, plan, chapters: Array.isArray(chapters) ? chapters : [], grocery: grocery && !Array.isArray(grocery) ? grocery : null, pending };
 }
 
 /** Keeps a tick on the device until `flushChecks` gets it to the server. A later tick on the same item replaces it. */
@@ -151,7 +160,7 @@ export async function flushChecks(): Promise<boolean> {
 	// The copy on the device now knows them too, without waiting for the next sync.
 	const state = tx.objectStore('state');
 	const grocery = await state.get(GROCERY);
-	if (grocery) await state.put({ ...grocery, checks: mergeChecks(grocery.checks, sent) }, GROCERY);
+	if (grocery && !Array.isArray(grocery)) await state.put({ ...grocery, checks: mergeChecks(grocery.checks, sent) }, GROCERY);
 	await tx.done;
 	return true;
 }

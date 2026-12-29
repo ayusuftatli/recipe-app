@@ -56,6 +56,8 @@ export const Tags = z.array(z.string().trim().min(1).max(40)).max(30);
 /** Body of POST /api/recipes and PUT /api/recipes/[id]. */
 export const SaveRecipeRequest = z.object({
 	draft: RecipeDraft,
+	totalMinutes: z.number().finite().positive().nullable().optional(),
+	autoSauce: z.boolean().optional(),
 	tags: Tags,
 	change_note: z.string().trim().max(500).optional()
 });
@@ -64,8 +66,12 @@ export type SaveRecipeRequest = z.infer<typeof SaveRecipeRequest>;
 /** Body of PATCH /api/recipes/[id] — non-versioned metadata only. */
 export const PatchRecipeRequest = z.object({
 	tags: Tags.optional(),
+	rating: z.number().int().min(1).max(5).nullable().optional(),
+	cookingNotes: z.string().max(20000).nullable().optional(),
 	archived: z.boolean().optional()
 });
+
+export type PatchRecipeRequest = z.infer<typeof PatchRecipeRequest>;
 
 /**
  * What the assistant returns for each chat message: a short reply for the chat

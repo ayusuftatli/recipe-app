@@ -1,3 +1,4 @@
+import { listChapters } from '$lib/server/chapters';
 import { json } from '@sveltejs/kit';
 import { addDays } from '$lib/dates';
 import { earliestToday, groceryData } from '$lib/server/grocery';
@@ -16,6 +17,7 @@ const PLAN_DAYS_AHEAD = 28;
 export const GET: RequestHandler = async () => {
 	const from = earliestToday();
 	return json({
+		chapters: await listChapters(),
 		recipes: await listCurrentRecipes(),
 		plan: await listPlan(from, addDays(from, PLAN_DAYS_AHEAD)),
 		grocery: await groceryData(from)

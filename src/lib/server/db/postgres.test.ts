@@ -36,7 +36,7 @@ test.skipIf(!process.env.TEST_POSTGRES_URL)('SQLite cutover, restart, concurrent
 		`);
 		const { db, runMigrations } = await import('./index');
 		const { groceryChecks } = await import('./schema');
-		const { createRecipe, listRecipes, saveRecipe, restoreVersion, listVersions, getRecipe, listCurrentRecipes, recipeCollection } = await import('../recipes');
+		const { createRecipe, patchRecipe, listRecipes, saveRecipe, restoreVersion, listVersions, getRecipe, listCurrentRecipes, recipeCollection } = await import('../recipes');
 		try {
 			// A missing final table must roll back even rows already copied.
 			await expect(runMigrations()).rejects.toThrow(/grocery_terms/);
@@ -75,7 +75,29 @@ test.skipIf(!process.env.TEST_POSTGRES_URL)('SQLite cutover, restart, concurrent
 			expect(filtered.tags).toContain('sauce');
 			expect((await getRecipe(mealId))?.tags).toEqual(['breakfast']);
 			expect((await listCurrentRecipes()).find((r) => r.id === mealId)?.tags).toEqual(filtered.recipes[0]?.tags);
+			await patchRecipe(mealId, { rating: 5, cookingNotes: 'Less salt' });
+			const unchanged = await saveRecipe(mealId, { ...meal, servings: 2 }, ['breakfast'], undefined, { totalMinutes: 21 });
+			expect(unchanged).toEqual({ created: false, version_number: 2 });
+			expect((await listCurrentRecipes()).find(r => r.id === mealId)).toMatchObject({
+				totalMinutes: 21, rating: 5, cookingNotes: 'Less salt', perServing: { kcal: 350, protein_g: 10 }
+			});
 			await restoreVersion(mealId, 1);
+			expect(await getRecipe(mealId)).toMatchObject({ rating: 5, cookingNotes: 'Less salt', totalMinutes: 21 });
+			const { chapters, members } = await import('./schema');
+			await db.insert(chapters).values([
+				{ id: 'm', name: 'Manual', position: 0 },
+				{ id: 's', name: 'Smart', position: 1, pinned: true, rules: { stars: 4 } }
+			]);
+			await db.insert(members).values({ chapter: 'm', recipe: mealId });
+			const { exportAll, importAll } = await import('../backup');
+			const { ExportFile } = await import('../../backup');
+			const backup = ExportFile.parse(JSON.parse(JSON.stringify(await exportAll())));
+			expect(backup.chapters).toMatchObject([{ id: 's', rules: { stars: 4 } }, { id: 'm', members: [mealId] }]);
+			await importAll(backup, true);
+			expect((await exportAll()).chapters).toEqual(backup.chapters);
+			expect(await getRecipe(mealId)).toMatchObject({ rating: 5, cookingNotes: 'Less salt', totalMinutes: 21 });
+			await patchRecipe(mealId, { rating: null });
+			expect((await getRecipe(mealId))?.rating).toBeNull();
 			expect(await listRecipes({ tag: ['≤400 kcal/serving'] })).toEqual([]);
 			await expect(db.$client`UPDATE recipe_versions SET title = 'changed'`).rejects.toThrow(/immutable/);
 		} finally {

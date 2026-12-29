@@ -22,14 +22,19 @@ export function sauceTitle(title: string): boolean {
 export type TagSource = Pick<RecipeDraft, 'title' | 'servings' | 'ingredients' | 'yield_g'>;
 
 /** Read-only tags follow the current version, including background food matches. */
-export function recipeTags(recipe: TagSource, manual: string[], nutrients: Record<string, Nutrients>) {
-	const sauce = manual.includes('sauce') || sauceTitle(recipe.title);
+export function recipeTags(recipe: TagSource, manual: string[], nutrients: Record<string, Nutrients>, autoSauce = true) {
+	const { tags, partialCalories } = cardData(recipe, manual, nutrients, autoSauce);
+	return { tags, partialCalories };
+}
+
+export function cardData(recipe: TagSource, manual: string[], nutrients: Record<string, Nutrients>, autoSauce = true) {
+	const sauce = manual.includes('sauce') || (autoSauce && sauceTitle(recipe.title));
 	const tags: string[] = [];
 	let partialCalories = false;
+	const { perServing, missing } = computeNutrition(recipe, nutrients);
 	if (recipe.servings === null) {
 		if (!sauce) tags.push(NEEDS_SERVINGS);
 	} else {
-		const { perServing, missing } = computeNutrition(recipe, nutrients);
 		if (perServing && Number.isFinite(perServing.kcal)) {
 			// Compare the same whole kcal shown in the nutrition panel.
 			const kcal = Math.round(perServing.kcal);
@@ -45,7 +50,7 @@ export function recipeTags(recipe: TagSource, manual: string[], nutrients: Recor
 	for (const tag of manual) {
 		if (!isCalculatedTag(tag) && !tags.includes(tag)) tags.push(tag);
 	}
-	return { tags, partialCalories };
+	return { tags, partialCalories, perServing };
 }
 
 export function isCalculatedTag(tag: string): boolean {

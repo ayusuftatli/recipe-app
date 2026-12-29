@@ -6,7 +6,11 @@
 	import PlanDaySheet from '$lib/components/PlanDaySheet.svelte';
 	import RecipeBrowser from '$lib/components/RecipeBrowser.svelte';
 	import RecipeView from '$lib/components/RecipeView.svelte';
-	import { NEEDS_SERVINGS, tagLabel } from '$lib/tags';
+	import Experience from '$lib/components/Experience.svelte';
+	import Membership from '$lib/components/Membership.svelte';
+	import { TIME_TAGS } from '$lib/categories';
+	import { browseHref } from '$lib/filters';
+	import { NUTRITION_TAGS, NEEDS_SERVINGS, tagLabel } from '$lib/tags';
 	import { pantryImage } from '$lib/pantry';
 	import { photoUrl } from '$lib/format';
 	import type { RecipeDraft } from '$lib/schema';
@@ -57,17 +61,27 @@
 				<a class="icon-btn" href="/recipes/{recipe.id}/edit#title" aria-label="Edit title"><Icon name="edit" size={18} /></a>
 			</h1>
 			<div class="row meta">
-				{#each data.display.tags as t (t)}
+				{#if recipe.totalMinutes}<span class="chip">{recipe.totalMinutes} min</span>{/if}
+				{#each data.display.tags.filter(t => !NUTRITION_TAGS.includes(t) && !(recipe.totalMinutes && TIME_TAGS.includes(t))) as t (t)}
 					{#if t === NEEDS_SERVINGS}
 						<a class="chip" href="/recipes/{recipe.id}/edit#servings">Add servings</a>
 					{:else}
-						<a class="chip" href="/?tag={encodeURIComponent(t)}">{tagLabel(t, data.display.partialCalories)}</a>
+						<a class="chip" href={browseHref('', { tags: [t] })}>{tagLabel(t, data.display.partialCalories)}</a>
 					{/if}
 				{/each}
 				<a class="link-btn version" href="/recipes/{recipe.id}/history" title="Version history">
 					<Icon name="history" size={16} /> Version {recipe.current.version_number}
 				</a>
 			</div>
+			<details>
+				<summary>Chapters</summary>
+				<div class="row">
+					{#each data.chapters.filter(c => !c.rules) as chapter (chapter.id)}
+						<Membership {chapter} recipe={recipe.id} label={chapter.name} />
+					{/each}
+					<a href="/chapters?new=manual&recipe={recipe.id}">+ New chapter</a>
+				</div>
+			</details>
 		</div>
 	</div>
 
@@ -89,6 +103,7 @@
 			onClose={() => (planning = null)}
 		/>
 	{/if}
+	<Experience {recipe} />
 	<NutritionPanel recipeId={recipe.id} version={recipe.current} foods={data.foods} matching={data.matching} onChanged={refreshAfterNavigation} />
 
 	<form method="POST" action={recipe.archived ? '?/unarchive' : '?/archive'} use:enhance class="archive-form">
@@ -97,6 +112,7 @@
 {/key}
 
 <style>
+	summary { cursor: pointer; margin: 12px 0; }
 	.hero {
 		display: block;
 		width: calc(100% + 32px);

@@ -1,17 +1,16 @@
 <script lang="ts">
-	import { tagCaption } from '$lib/tags';
+	import CardMeta from './CardMeta.svelte';
+	import type { CardData } from '$lib/types';
 	import { pantryImage } from '$lib/pantry';
 	let {
 		href,
 		title,
-		tags,
-		partialCalories,
+		recipe,
 		photo
 	}: {
 		href: string;
 		title: string;
-		tags: string[];
-		partialCalories?: boolean;
+		recipe: CardData;
 		/** Thumbnail URL. Without one the card uses a pantry illustration. */
 		photo?: string;
 	} = $props();
@@ -21,9 +20,7 @@
 	<img src={photo || pantryImage(title)} alt="" loading="lazy" width="400" height="300" />
 	<div class="meta">
 		<div class="title">{title}</div>
-		{#if tags.length}
-			<div class="tags">{tagCaption(tags, partialCalories)}</div>
-		{/if}
+		<CardMeta {recipe} />
 	</div>
 </a>
 
@@ -50,13 +47,6 @@
 		overflow-wrap: anywhere;
 	}
 	.recipe-card:hover .title { color: var(--terra, var(--accent)); }
-	.tags {
-		margin-top: 5px;
-		font-size: .9rem;
-		color: var(--muted);
-		overflow-wrap: anywhere;
-		line-height: 1.4;
-	}
 	:global(.grid.list) .recipe-card {
 		flex-direction: row;
 		align-items: center;
@@ -67,7 +57,6 @@
 	:global(.grid.list) img { width: 96px; flex: none; }
 	:global(.grid.list) .meta { padding: 0; }
 	@media (width < 1024px) {
-		.tags { font-size: .82rem; }
 		:global(.grid.list) .recipe-card { gap: 14px; padding: 12px 0; }
 	}
 </style>

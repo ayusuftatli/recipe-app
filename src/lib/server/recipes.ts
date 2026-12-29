@@ -1,12 +1,12 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { nutrientsByFood } from '$lib/nutrition';
 import { matchesQuery, matchesTags } from '$lib/collection';
-import { isCalculatedTag, recipeTags, tagsOf, type TagSource } from '$lib/tags';
+import { isCalculatedTag, cardData, tagsOf, type TagSource } from '$lib/tags';
 import { getFoods } from './foods';
 import { db } from './db';
 import { recipes, recipeVersions } from './db/schema';
 import { dropStaleFoodIds } from '$lib/food-sources';
-import { Ingredient, Step, Tags, type RecipeDraft } from '$lib/schema';
+import { Ingredient, Step, Tags, type RecipeDraft, type PatchRecipeRequest } from '$lib/schema';
 import type { RecipeDetail, RecipeSummary, RecipeVersion, VersionMeta } from '$lib/types';
 import { normalizeDraft, sameContent, versionToDraft } from '$lib/types';
 import { uuid } from '$lib/uuid';
@@ -67,6 +67,9 @@ export async function recipeCollection({ q, tag = [], archived = false }: ListOp
 			yield_g: recipeVersions.yieldG,
 			ingredients: recipeVersions.ingredients,
 			tags: recipes.tags,
+			autoSauce: recipes.autoSauce,
+			totalMinutes: recipes.totalMinutes,
+			rating: recipes.rating,
 			photo_path: recipes.photoPath,
 			archived: recipes.archived,
 			version_number: recipeVersions.versionNumber,
@@ -83,10 +86,10 @@ export async function recipeCollection({ q, tag = [], archived = false }: ListOp
 	const results: RecipeSummary[] = [];
 	const labels = [];
 	for (const v of versions) {
-		const display = recipeTags(v, parseTags(v.tags), nutrients);
+		const display = cardData(v, parseTags(v.tags), nutrients, v.autoSauce);
 		if (matchesTags(display.tags, tag) && matchesQuery(v, needle)) {
 			const { id, title, photo_path, archived, version_number, updated_at } = v;
-			results.push({ id, title, photo_path, archived, version_number, updated_at, ...display });
+			results.push({ id, totalMinutes: v.totalMinutes, rating: v.rating, title, photo_path, archived, version_number, updated_at, ...display });
 		}
 		labels.push(display);
 	}
@@ -110,6 +113,10 @@ function toDetail(row: { recipe: RecipeRow; version: VersionRow }): RecipeDetail
 	return {
 		id: row.recipe.id,
 		tags: parseTags(row.recipe.tags),
+		rating: row.recipe.rating,
+		cookingNotes: row.recipe.cookingNotes,
+		autoSauce: row.recipe.autoSauce,
+		totalMinutes: row.recipe.totalMinutes,
 		photo_path: row.recipe.photoPath,
 		archived: row.recipe.archived,
 		created_at: row.recipe.createdAt,
@@ -137,7 +144,7 @@ export async function listCurrentRecipes(): Promise<RecipeDetail[]> {
 		.orderBy(desc(recipes.updatedAt));
 	const details = rows.map(toDetail);
 	const nutrients = await nutrientsFor(details.map((r) => r.current));
-	return details.map((r) => ({ ...r, ...recipeTags(r.current, r.tags, nutrients) }));
+	return details.map((r) => ({ ...r, ...cardData(r.current, r.tags, nutrients, r.autoSauce) }));
 }
 
 export async function listVersions(recipeId: string): Promise<VersionMeta[]> {
@@ -180,8 +187,10 @@ function versionValues(recipeId: string, versionNumber: number, draft: RecipeDra
 	};
 }
 
+type Metadata = { totalMinutes?: number | null; autoSauce?: boolean };
+
 /** Creates a recipe and its version 1. */
-export async function createRecipe(draft: RecipeDraft, tags: string[], changeNote?: string): Promise<string> {
+export async function createRecipe(draft: RecipeDraft, tags: string[], changeNote?: string, metadata: Metadata = {}): Promise<string> {
 	const now = new Date().toISOString();
 	const recipeId = uuid();
 	const version = versionValues(recipeId, 1, draft, changeNote, now);
@@ -190,6 +199,7 @@ export async function createRecipe(draft: RecipeDraft, tags: string[], changeNot
 			.values({
 				id: recipeId,
 				currentVersionId: version.id,
+				totalMinutes: metadata.totalMinutes, autoSauce: metadata.autoSauce,
 				tags: JSON.stringify(uniqueTags(tags)),
 				createdAt: now,
 				updatedAt: now
@@ -206,7 +216,7 @@ export interface SaveResult {
 }
 
 /** Inserts a new version (if the content changed) and updates the tags. */
-export async function saveRecipe(recipeId: string, draft: RecipeDraft, tags: string[], changeNote?: string): Promise<SaveResult | null> {
+export async function saveRecipe(recipeId: string, draft: RecipeDraft, tags: string[], changeNote?: string, metadata: Metadata = {}): Promise<SaveResult | null> {
 	return db.transaction(async (tx) => {
 		// Read the version in a separate statement after the lock. A concurrent
 		// save can create a version that wasn't visible when we started waiting.
@@ -217,11 +227,16 @@ export async function saveRecipe(recipeId: string, draft: RecipeDraft, tags: str
 
 		const now = new Date().toISOString();
 		const currentVersion = toVersion(current);
-		const newTags = JSON.stringify(uniqueTags(tags));
+		const changes = {
+			tags: JSON.stringify(uniqueTags(tags)),
+			totalMinutes: metadata.totalMinutes,
+			autoSauce: metadata.autoSauce,
+			updatedAt: now
+		};
 		draft = { ...draft, ingredients: dropStaleFoodIds(currentVersion.ingredients, draft.ingredients) };
 
 		if (sameContent(versionToDraft(currentVersion), draft)) {
-			await tx.update(recipes).set({ tags: newTags, updatedAt: now }).where(eq(recipes.id, recipeId));
+			await tx.update(recipes).set(changes).where(eq(recipes.id, recipeId));
 			return { version_number: currentVersion.version_number, created: false };
 		}
 
@@ -229,7 +244,7 @@ export async function saveRecipe(recipeId: string, draft: RecipeDraft, tags: str
 		const version = versionValues(recipeId, next, draft, changeNote, now);
 		await tx.insert(recipeVersions).values(version);
 		await tx.update(recipes)
-			.set({ currentVersionId: version.id, tags: newTags, updatedAt: now })
+			.set({ currentVersionId: version.id, ...changes })
 			.where(eq(recipes.id, recipeId));
 		return { version_number: next, created: true };
 	});
@@ -264,8 +279,10 @@ export async function restoreVersion(recipeId: string, versionNumber: number): P
 	});
 }
 
-export async function patchRecipe(recipeId: string, patch: { tags?: string[]; archived?: boolean }): Promise<boolean> {
+export async function patchRecipe(recipeId: string, patch: PatchRecipeRequest): Promise<boolean> {
 	const set: Partial<typeof recipes.$inferInsert> = { updatedAt: new Date().toISOString() };
+	if (patch.rating !== undefined) set.rating = patch.rating;
+	if (patch.cookingNotes !== undefined) set.cookingNotes = patch.cookingNotes;
 	if (patch.tags) set.tags = JSON.stringify(uniqueTags(patch.tags));
 	if (patch.archived !== undefined) set.archived = patch.archived;
 	return (await db.update(recipes).set(set).where(eq(recipes.id, recipeId))).count > 0;

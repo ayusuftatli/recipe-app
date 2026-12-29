@@ -38,8 +38,8 @@ Ids: give each ingredient and step an "id". When a current draft is provided, ke
 Never invent ingredients or steps that are not in the source. Write the recipe in the same language as the source. "servings" and "yield_g" are null unless stated (or requested).
 For a stated serving or portion range, always use the lowest number ("serves 4–6" means "servings": 4). Keep the original ingredient amounts.
 For new recipes, choose "categories" from these exact labels: ${JSON.stringify(CATEGORY_GROUPS)}.
-Include applicable meal types, main proteins, a cuisine when clear, and preparation methods. Use the most specific cuisine. Check all ingredients before calling anything vegetarian. Do not assign meal types to standalone sauces. Never add nutrition labels.
-Use the total elapsed minutes including prep, cooking and waiting for "total_minutes". Prefer stated totals, otherwise use a conservative estimate only when clear from the steps. Use null if uncertain.
+Include applicable meal types, dish types, main ingredients, a cuisine when clear, and preparation methods. Use the most specific cuisine. Check all ingredients before calling anything vegetarian. Do not assign meal types to standalone sauces. Never add nutrition labels.
+Use the total elapsed minutes including prep, cooking and waiting for "total_minutes". Use stated totals or the unambiguous sum of explicitly timed sequential steps. Use null when the total is unknown.
 Set "is_sauce" to true only when the finished recipe itself is a sauce (including pesto, dressings and similar condiments). A dish served with sauce, or with a sauce section, is false.
 For a new meal without a stated serving count, you may suggest a positive whole number of portions in "suggested_servings" when the ingredient amounts give a reasonable basis. Leave "servings" null in that case. Do not equate pieces with servings. Use null for the suggestion when unsure, for sauces or batch preparations, for changes, or whenever servings are stated.
 

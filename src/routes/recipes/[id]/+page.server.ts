@@ -11,7 +11,7 @@ export const load: PageServerLoad = async ({ params }) => {
 	if (!recipe) error(404, 'Recipe not found');
 	const foods = await getFoods(recipe.current.ingredients.flatMap((i) => (i.food_id ? [i.food_id] : [])));
 	// Nutrition matching runs in the background; the page shows what is there and refreshes when it is done.
-	const display = recipeTags(recipe.current, recipe.tags, nutrientsByFood(foods));
+	const display = recipeTags(recipe.current, recipe.tags, nutrientsByFood(foods), recipe.autoSauce);
 	return { recipe, foods, display, matching: await queueMatch(recipe.id) };
 };
 

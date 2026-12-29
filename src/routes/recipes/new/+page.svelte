@@ -106,6 +106,7 @@
 	<RecipeEditor
 		bind:this={editor}
 		{draft}
+		totalMinutes={hints?.totalMinutes}
 		tags={hints?.tags ?? []}
 		suggestedServings={hints?.suggestedServings}
 		allTags={data.allTags}

@@ -1,3 +1,4 @@
+import { ChapterSchema } from './filters';
 import { z } from 'zod';
 import { Day, Ingredient, Nutrients, Step, Tags } from './schema';
 
@@ -10,8 +11,8 @@ import { Day, Ingredient, Nutrients, Step, Tags } from './schema';
  */
 
 export const EXPORT_FORMAT = 'recipe-box-export';
-/** 2 added the meal plan and the grocery list. Files of version 1 are still read; they simply have neither. */
-export const EXPORT_VERSION = 2;
+/** 3 adds recipe metadata and chapters. Both older formats remain readable. */
+export const EXPORT_VERSION = 3;
 
 const Id = z.string().min(1);
 const Timestamp = z.string().min(1);
@@ -20,6 +21,10 @@ export const ExportedRecipe = z.object({
 	id: Id,
 	current_version_id: Id,
 	tags: Tags,
+	totalMinutes: z.number().finite().positive().nullish(),
+	autoSauce: z.boolean().optional(),
+	cookingNotes: z.string().max(20000).nullish(),
+	rating: z.number().int().min(1).max(5).nullish(),
 	photo_path: z.string().nullable(),
 	archived: z.boolean(),
 	created_at: Timestamp,
@@ -75,8 +80,9 @@ export const ExportedTerm = z.object({
 
 export const ExportFile = z.object({
 	format: z.literal(EXPORT_FORMAT),
-	version: z.union([z.literal(1), z.literal(EXPORT_VERSION)]),
+	version: z.union([z.literal(1), z.literal(2), z.literal(EXPORT_VERSION)]),
 	exported_at: Timestamp,
+	chapters: ChapterSchema.array().optional(),
 	recipes: z.array(ExportedRecipe),
 	versions: z.array(ExportedVersion),
 	foods: z.array(ExportedFood),
@@ -111,6 +117,12 @@ export function checkExport(data: ExportFile): string[] {
 	duplicates('food source id', data.foods.flatMap((f) => (f.source_id === null ? [] : [`${f.source} ${f.source_id}`])));
 
 	const recipeIds = new Set(data.recipes.map((r) => r.id));
+	duplicates('chapter id', (data.chapters ?? []).map(c => c.id));
+	for (const c of data.chapters ?? []) {
+		duplicates('chapter member', c.members);
+		if (c.rules && c.members.length) problems.push('Smart chapters cannot contain manual members');
+		for (const id of c.members) if (!recipeIds.has(id)) problems.push('Missing chapter recipe ' + id);
+	}
 	const versionRecipe = new Map(data.versions.map((v) => [v.id, v.recipe_id]));
 	for (const v of data.versions) {
 		if (!recipeIds.has(v.recipe_id)) problems.push(`Version ${v.id} belongs to a recipe that is not in the file`);

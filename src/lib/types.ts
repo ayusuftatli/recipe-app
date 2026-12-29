@@ -18,21 +18,27 @@ export interface RecipeVersion {
 
 export type VersionMeta = Pick<RecipeVersion, 'id' | 'version_number' | 'title' | 'change_note' | 'created_at'>;
 
-export interface RecipeSummary {
-	id: string;
-	title: string;
+export interface CardData {
+	totalMinutes?: number | null;
+	rating?: number | null;
+	perServing?: Nutrients | null;
 	tags: string[];
 	partialCalories?: boolean;
+}
+
+export interface RecipeSummary extends CardData {
+	id: string;
+	title: string;
 	photo_path: string | null;
 	archived: boolean;
 	version_number: number;
 	updated_at: string;
 }
 
-export interface RecipeDetail {
+export interface RecipeDetail extends CardData {
+	cookingNotes?: string | null;
+	autoSauce?: boolean;
 	id: string;
-	tags: string[];
-	partialCalories?: boolean;
 	photo_path: string | null;
 	archived: boolean;
 	created_at: string;
@@ -86,6 +92,7 @@ export function sameContent(a: RecipeDraft, b: RecipeDraft): boolean {
 }
 
 export interface ImportHints {
+	totalMinutes?: number;
 	tags: string[];
 	suggestedServings: number | null;
 }
@@ -135,6 +142,7 @@ export interface PlanEntry {
 
 /** Response of GET /api/sync: what the device keeps for offline use. */
 export interface OfflineSync {
+	chapters: import('./filters').Chapter[];
 	recipes: RecipeDetail[];
 	plan: PlanEntry[];
 	grocery: GroceryData;

@@ -1,4 +1,4 @@
-import { pgTable, text, integer, doublePrecision, boolean, unique, index } from 'drizzle-orm/pg-core';
+import { pgTable, jsonb, primaryKey, text, integer, doublePrecision, boolean, unique, index } from 'drizzle-orm/pg-core';
 
 export const recipes = pgTable('recipes', {
 	id: text('id').primaryKey(),
@@ -6,6 +6,10 @@ export const recipes = pgTable('recipes', {
 	// each other, and the pair is always written inside one transaction.
 	currentVersionId: text('current_version_id').notNull(),
 	tags: text('tags').notNull().default('[]'),
+	totalMinutes: doublePrecision('total_minutes'),
+	rating: integer('rating'),
+	cookingNotes: text('cooking_notes'),
+	autoSauce: boolean('auto_sauce').notNull().default(true),
 	photoPath: text('photo_path'),
 	archived: boolean('archived').notNull().default(false),
 	createdAt: text('created_at').notNull(),
@@ -105,3 +109,16 @@ export const groceryTerms = pgTable('grocery_terms', {
 	source: text('source', { enum: ['llm', 'manual'] }).notNull(),
 	createdAt: text('created_at').notNull()
 });
+
+export const chapters = pgTable('chapters', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	position: integer('position').notNull(),
+	pinned: boolean('pinned').notNull().default(false),
+	rules: jsonb('rules').$type<import('../../filters').Rules>()
+});
+
+export const members = pgTable('chapter_members', {
+	chapter: text('chapter').notNull().references(() => chapters.id, { onDelete: 'cascade' }),
+	recipe: text('recipe').notNull().references(() => recipes.id, { onDelete: 'cascade' })
+}, (t) => [primaryKey({ columns: [t.chapter, t.recipe] })]);

@@ -3,9 +3,8 @@
 Single-user recipe app (SvelteKit + PostgreSQL). See [SPEC.md](SPEC.md) for the
 full spec and milestones.
 
-**Status:** Milestones 1 (CRUD, versions, photos, auth), 2 (LLM import), 3 (scaling), 4 (PWA, offline, cooking mode), 5 (nutrition), 6 (backup),
-7 (meal plan), 8 (grocery list) and 9 (shop sections, offline ticks) are
-implemented: every milestone of the spec.
+**Milestones 1 to 15** cover recipe editing, imports, version history, scaling,
+offline cooking, nutrition, backups, planning, shopping, browsing and chapters.
 
 Adding and changing recipes happens mainly through the **assistant chat**:
 paste or type a recipe, send a link (the page's picture comes along), or
@@ -34,22 +33,25 @@ ones nothing was found for. Ingredient names matched before are reused without
 any lookup, and every match can be changed by hand (search, type in the values
 from a label, or "No match").
 
-**Automatic tags** use the current recipe's rounded kcal per serving. The
-filters are ≤400, 401–599 and 600+. A partial label means the calculation
-leaves out unmatched or unweighed ingredients. With no matches there is no
-calorie tag. Use **needs servings** to find meals without a portion count.
-On import, a suggested count only takes effect if you accept it. Standalone
-sauces can stay unportioned. Common sauce titles get the **sauce** tag
-automatically, and the assistant can add it to the editable tags for other
-sauces. You can also add it by hand.
+**Filters** work in the cookbook, both meal plan pickers and the offline copy.
+Choose any of the selected meals, dish types, main ingredients, cuisines or
+methods within each group. Recipes must match every active group, personal
+tag, dietary requirement and status. Numerical bounds are inclusive and use
+per-serving values. Partial values remain marked, and missing values cannot
+satisfy a bound. Clear filters keeps the search. Existing `?tag=` links retain
+their original all-tags and sauce rules, including old calorie bands.
 
-On new imports the assistant suggests editable meal, protein, cuisine, method
-and time tags. Time includes preparation and waiting and may be estimated.
-High protein means at least 25 g per serving. Low carb means at most 20 g
-per serving and requires complete ingredient matches. Use **Add filter** to
-combine tags. Every selected tag must match. Choosing another calorie range
-replaces the first one. Sauces stay in the cookbook and are excluded by default
-from nutrition and main meal filters and the meal planner's suggestions.
+Imports apply categories and total minutes when available. Change them in
+Edit Recipe. Suggested servings still require confirmation. Legacy time
+categories qualify only when their upper bound fits the time limit.
+
+**Chapters** can contain hand-picked recipes or saved filters. Select
+**Save as chapter** after filtering to create a smart chapter. Search text
+is separate. The first five chapters appear in the sidebar with pinned
+chapters first. Use **My experience** to save or remove stars and private
+cooking notes. These stay with the recipe across revisions, outside the
+assistant draft. Offline copies and version 3 JSON backups include this
+personal data. Versions 1 and 2 of the backup format remain readable.
 
 The **meal plan** is a week of days: put a recipe on a day from the week view
 or from the recipe ("Add to plan"), with the servings to cook. The **grocery

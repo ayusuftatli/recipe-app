@@ -23,6 +23,7 @@ export function importHints(draft: RecipeDraft, reply: AssistantReply): ImportHi
 		tags.add(TIME_TAGS[1]!);
 	}
 	return {
+		totalMinutes: reply.total_minutes ?? undefined,
 		tags: [...tags],
 		suggestedServings: !sauce && draft.servings === null ? reply.suggested_servings ?? null : null
 	};

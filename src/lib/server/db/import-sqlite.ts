@@ -39,7 +39,9 @@ export async function importSqlite(client: postgres.Sql, path: string) {
 				for (let i = 0; i < rows.length; i += 250) {
 					await sql`INSERT INTO ${sql(table)} ${sql(rows.slice(i, i + 250))}`;
 				}
-				const copy = await sql`SELECT * FROM ${sql(table)} ORDER BY ${sql(key)} COLLATE "C"`;
+				// Later migrations add columns with defaults. Compare only the original SQLite fields.
+				if (!rows.length) { counts[table] = 0; continue; }
+				const copy = await sql`SELECT ${sql(Object.keys(rows[0]!))} FROM ${sql(table)} ORDER BY ${sql(key)} COLLATE "C"`;
 				if (!isDeepStrictEqual(rows, Array.from(copy))) throw new Error(`Could not verify ${table}`);
 				counts[table] = rows.length;
 			}

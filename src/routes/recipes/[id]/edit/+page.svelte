@@ -13,6 +13,7 @@
 	<RecipeEditor
 		bind:this={editor}
 		draft={versionToDraft(data.recipe.current)}
+		totalMinutes={data.recipe.totalMinutes} autoSauce={data.recipe.autoSauce}
 		tags={data.recipe.tags}
 		allTags={data.allTags}
 		recipeId={data.recipe.id}

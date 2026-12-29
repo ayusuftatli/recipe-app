@@ -49,7 +49,7 @@ describe('ExportFile', () => {
 	it('rejects other files and broken rows', () => {
 		expect(ExportFile.safeParse({}).success).toBe(false);
 		expect(ExportFile.safeParse({ ...file(), format: 'something-else' }).success).toBe(false);
-		expect(ExportFile.safeParse({ ...file(), version: 3 }).success).toBe(false);
+		expect(ExportFile.safeParse({ ...file(), version: 4 }).success).toBe(false);
 		const badDay = file();
 		badDay.plan[0]!.date = '2026-02-30';
 		expect(ExportFile.safeParse(badDay).success).toBe(false);
@@ -109,4 +109,20 @@ describe('checkExport', () => {
 		f.recipes.push({ ...f.recipes[1]! });
 		expect(checkExport(f)).toEqual(['Duplicate recipe id: r2', 'Duplicate version number: r1 v1', 'Duplicate food source id: usda 170000']);
 	});
+});
+
+it('round trips personal data and checks manual and smart chapter membership', () => {
+	const data = file();
+	data.version = 3;
+	Object.assign(data.recipes[0]!, { rating: 4, cookingNotes: 'Use less salt', totalMinutes: 27, autoSauce: false });
+	data.chapters = [
+		{ id: 'a', name: 'Meze', position: 0, pinned: true, members: ['r1'], rules: null },
+		{ id: 'b', name: 'Quick', position: 1, pinned: false, members: [], rules: { minutes: 30, tags: ['lunch'] } }
+	];
+	const copy = ExportFile.parse(JSON.parse(JSON.stringify(data)));
+	expect(copy).toEqual(data);
+	expect(checkExport(copy)).toEqual([]);
+	copy.chapters![0]!.members.push('unknown');
+	copy.chapters![1]!.members.push('r1');
+	expect(checkExport(copy)).toEqual(['Missing chapter recipe unknown', 'Smart chapters cannot contain manual members']);
 });

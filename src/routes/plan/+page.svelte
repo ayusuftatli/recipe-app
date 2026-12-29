@@ -1,4 +1,7 @@
 <script lang="ts">
+	import Filters from '$lib/components/Filters.svelte';
+	import CardMeta from '$lib/components/CardMeta.svelte';
+	import type { Selection } from '$lib/filters';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { onMount } from 'svelte';
 	import { refreshAfterNavigation } from '$lib/refresh';
@@ -13,6 +16,7 @@
 	import type { PlanEntry, RecipeSummary } from '$lib/types';
 
 	let { data } = $props();
+	let selection = $state<Selection>({});
 
 	// The user's own calendar day; only the browser knows it.
 	let today = $state<string | null>(null);
@@ -268,20 +272,24 @@
 		<button class="chip" class:active={includeSauces} aria-pressed={includeSauces}
 			onclick={() => { includeSauces = !includeSauces; if (selected?.tags.includes('sauce')) selected = null; }}>Include sauces</button>
 	{/if}
-	<div class="library">
-		{#each library.filter((r) => includeSauces || !r.tags.includes('sauce')) as recipe (recipe.id)}
-			<button type="button" disabled={busy} draggable={!busy} aria-pressed={selected?.id === recipe.id}
-				ondragstart={(e) => drag(e, recipe)} ondragend={clearDrag}
-				onclick={() => (selected = selected?.id === recipe.id ? null : recipe)}>
-				<RecipeThumb title={recipe.title} photo={recipe.photo_path} />
-				{recipe.title}
-			</button>
-		{/each}
-	</div>
+	<Filters rows={library} chapters={data.chapters} value={selection} change={s => { selection = s; selected = null; }} hideSauces={!includeSauces}>
+		{#snippet children(rows)}
+			<div class="library">
+				{#each rows as recipe (recipe.id)}
+					<button type="button" disabled={busy} draggable={!busy} aria-pressed={selected?.id === recipe.id}
+						ondragstart={(e) => drag(e, recipe)} ondragend={clearDrag}
+						onclick={() => (selected = selected?.id === recipe.id ? null : recipe)}>
+						<RecipeThumb title={recipe.title} photo={recipe.photo_path} />
+						<span>{recipe.title}<CardMeta {recipe} /></span>
+					</button>
+				{/each}
+			</div>
+		{/snippet}
+	</Filters>
 {/if}
 
 {#if addingTo}
-	<RecipePicker title="Add to {formatDay(addingTo, 'long')}" onPick={add} onClose={() => (addingTo = null)} {busy} {error} />
+	<RecipePicker chapters={data.chapters} bind:selection title="Add to {formatDay(addingTo, 'long')}" onPick={add} onClose={() => (addingTo = null)} {busy} {error} />
 {/if}
 
 <style>

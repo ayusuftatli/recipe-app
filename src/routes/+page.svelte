@@ -1,17 +1,19 @@
 <script lang="ts">
-	import TagFilters from '$lib/components/TagFilters.svelte';
+	import Filters from '$lib/components/Filters.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { onMount } from 'svelte';
-	import { beforeNavigate, goto } from '$app/navigation';
+	import { beforeNavigate, goto, replaceState } from '$app/navigation';
 	import Icon from '$lib/components/Icon.svelte';
 	import RecipeCard from '$lib/components/RecipeCard.svelte';
-	import { collectionHref } from '$lib/collection';
+	import { page } from '$app/state';
+	import { readSelection, browseHref, chips } from '$lib/filters';
 	import { photoUrl } from '$lib/format';
 
 	let { data } = $props();
+	const selection = $derived(page.state.selection ?? readSelection(page.url.searchParams));
 
 	const desktop = new MediaQuery('(min-width: 1024px)');
-	const narrow = new MediaQuery('(max-width: 374px)');
+	const narrow = new MediaQuery('(max-width: 559px)');
 	let list = $state(false);
 	onMount(() => {
 		try { list = localStorage.getItem('recipe-layout') === 'list'; } catch { /* Storage unavailable */ }
@@ -28,13 +30,13 @@
 	// Cancel the debounce as soon as the user follows a link, before the next page loads.
 	beforeNavigate(() => clearTimeout(timer));
 
-	const filtered = $derived(Boolean(data.q || data.tag.length));
+	const filtered = $derived(Boolean(data.q || chips(selection, data.chapters).length));
 
 	function onSearch(e: Event) {
 		const q = (e.currentTarget as HTMLInputElement).value;
 		clearTimeout(timer);
 		timer = setTimeout(() => {
-			goto(collectionHref({ q, tag: data.tag }), { replaceState: true, keepFocus: true, noScroll: true });
+			goto(browseHref(q, selection), { replaceState: true, keepFocus: true, noScroll: true });
 		}, 200);
 	}
 </script>
@@ -43,45 +45,53 @@
 
 <div class="collection">
 	<div class="eyebrow">My cookbook</div>
-	<h1>{data.tag.length === 0 ? 'All recipes' : data.tag.length === 1 ? data.tag[0] : 'Filtered recipes'}</h1>
+	<h1>{data.chapters.find(c => c.id === selection.chapter)?.name ?? (chips(selection, data.chapters).length ? 'Filtered recipes' : 'All recipes')}</h1>
 </div>
 
-<div class="toolbar">
-	<form class="search" method="GET" action="/" onsubmit={(e) => e.preventDefault()}>
-		<Icon name="search" />
-		<input type="search" name="q" placeholder={narrow.current ? 'Search recipes' : 'Search title or ingredient'} value={data.q} oninput={onSearch} aria-label="Search" />
-		{#each data.tag as t}<input type="hidden" name="tag" value={t} />{/each}
-	</form>
-	<div class="views" role="group" aria-label="Recipe layout">
-		<button aria-label="Grid" aria-pressed={!list} onclick={() => setList(false)}><Icon name="grid" size={17} /> <span>Grid</span></button>
-		<button aria-label="List" aria-pressed={list} onclick={() => setList(true)}><Icon name="form" size={18} /> <span>List</span></button>
-	</div>
-</div>
-
-<TagFilters tags={data.tags} selected={data.tag}
-	change={(tag) => goto(collectionHref({ q: data.q, tag }), { noScroll: true, keepFocus: true })} />
-
-{#if data.recipes.length === 0}
-	{#if filtered}
-		<p class="muted empty">No recipes match.</p>
-	{:else}
-		<div class="empty">
-			<h2>No recipes yet</h2>
-			<p class="muted">Paste a link, snap a photo of a recipe card, or type one in.</p>
+<Filters rows={data.recipes} chapters={data.chapters} tags={data.tags} value={selection} change={s => replaceState(browseHref(data.q, s), { ...page.state, selection: $state.snapshot(s) })}>
+	{#snippet toolbar()}
+		<div class="toolbar">
+			<form class="search" method="GET" action="/" onsubmit={(e) => e.preventDefault()}>
+				<Icon name="search" />
+				<input type="search" name="q" placeholder={narrow.current ? 'Search recipes' : 'Search title or ingredient'} value={data.q} oninput={onSearch} aria-label="Search" />
+			</form>
 		</div>
-	{/if}
-{:else}
-	<p class="count muted" aria-live="polite">{data.recipes.length} {data.recipes.length === 1 ? 'recipe' : 'recipes'}</p>
-	<ul class="grid" class:list>
-		{#each data.recipes as r (r.id)}
-			<li>
-				<RecipeCard href={desktop.current ? collectionHref(data, r.id) : `/recipes/${r.id}`} title={r.title} tags={r.tags} partialCalories={r.partialCalories} photo={r.photo_path ? photoUrl(r.photo_path, 'thumb') : undefined} />
-			</li>
-		{/each}
-	</ul>
-{/if}
+	{/snippet}
+	{#snippet controls()}
+		<div class="views" role="group" aria-label="Recipe layout">
+			<button aria-label="Grid" aria-pressed={!list} onclick={() => setList(false)}><Icon name="grid" size={17} /> <span>Grid</span></button>
+			<button aria-label="List" aria-pressed={list} onclick={() => setList(true)}><Icon name="form" size={18} /> <span>List</span></button>
+		</div>
+	{/snippet}
+	{#snippet children(rows)}
+		{#if rows.length === 0}
+			{#if filtered}
+				<p class="muted empty">No recipes match.</p>
+			{:else}
+				<div class="empty">
+					<h2>No recipes yet</h2>
+					<p class="muted">Paste a link, snap a photo of a recipe card, or type one in.</p>
+				</div>
+			{/if}
+		{:else}
+			<ul class="grid" class:list>
+				{#each rows as r (r.id)}
+					<li>
+						<RecipeCard href={desktop.current ? browseHref(data.q, selection, r.id) : `/recipes/${r.id}`} title={r.title} recipe={r} photo={r.photo_path ? photoUrl(r.photo_path, 'thumb') : undefined} />
+					</li>
+				{/each}
+			</ul>
+		{/if}
+
+	{/snippet}
+</Filters>
 
 <style>
+	:global(.along) .grid:not(.list) { grid-template-columns: repeat(auto-fill,minmax(min(175px,100%),1fr)); }
+	@media (width < 560px) {
+		.views button[aria-pressed='true'] { display: none; }
+		.views { border: 1px solid var(--border); border-radius: 10px; }
+	}
 	.search {
 		position: relative;
 		flex: 1;
@@ -97,10 +107,6 @@
 		min-height: 48px;
 		padding-left: 44px;
 		border-radius: 9px;
-	}
-	.count {
-		margin: 10px 0 8px;
-		font-size: 0.9rem;
 	}
 	.grid {
 		list-style: none;
@@ -149,7 +155,7 @@
 		color: var(--bg);
 		border-color: var(--text);
 	}
-	.count { margin: 16px 0 14px; }
+
 	.grid { gap: 30px clamp(16px, 1.6vw, 28px); }
 	.grid.list { grid-template-columns: minmax(0, 1fr); gap: 0; }
 	.grid li { min-width: 0; }
@@ -162,7 +168,7 @@
 		.search { min-width: 0; }
 		.search input[type='search'] { padding-left: 37px; }
 		.search :global(.icon) { left: 10px; }
-		.count { font-size: .82rem; margin: 10px 0 12px; }
+
 		.grid { gap: 22px 14px; }
 	}
 	@media (min-width: 1440px) {

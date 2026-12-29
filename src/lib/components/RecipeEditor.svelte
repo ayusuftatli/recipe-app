@@ -19,6 +19,8 @@
 	} from '$lib/editor';
 	import { photoUrl } from '$lib/format';
 	import { reorder } from '$lib/reorder';
+	import { CATEGORY_GROUPS, CATEGORIES, TIME_TAGS } from '$lib/categories';
+	import { personal } from '$lib/filters';
 	import { isCalculatedTag, sauceTitle } from '$lib/tags';
 	import { RecipeDraft } from '$lib/schema';
 	import Icon from './Icon.svelte';
@@ -27,6 +29,8 @@
 		draft: RecipeDraft;
 		tags: string[];
 		allTags: string[];
+		totalMinutes?: number | null;
+		autoSauce?: boolean;
 		suggestedServings?: number | null;
 		/** Present when editing an existing recipe. */
 		recipeId?: string;
@@ -37,7 +41,7 @@
 		initialPhoto?: File | null;
 	}
 
-	let { draft, tags, allTags, suggestedServings, recipeId, versionNumber, afterTitle, photoPath = null, initialPhoto = null }: Props = $props();
+	let { draft, tags, totalMinutes, autoSauce = true, allTags, suggestedServings, recipeId, versionNumber, afterTitle, photoPath = null, initialPhoto = null }: Props = $props();
 
 	// The form owns its state from here on; props only seed it.
 	const seed = untrack(() => $state.snapshot(draft));
@@ -47,7 +51,12 @@
 	let yieldG = $state(seed.yield_g === null ? '' : String(seed.yield_g));
 	let notes = $state(seed.notes ?? '');
 	let sourceUrl = $state(seed.source_url ?? '');
-	let tagText = $state(untrack(() => tags.join(', ')));
+	let tagText = $state(untrack(() => tags.filter(personal).join(', ')));
+	let minutes = $state(untrack(() => totalMinutes ?? undefined));
+	let categories = $state(untrack(() => tags.filter(t => CATEGORIES.includes(t))));
+	let inferSauce = $state(untrack(() => autoSauce));
+	const legacyTimes = untrack(() => totalMinutes ? [] : tags.filter(t => TIME_TAGS.includes(t)));
+	const times = $derived(minutes ? TIME_TAGS.filter((_, i) => minutes! < (i === 0 ? 15 : 30)) : legacyTimes);
 	const blankRow = newIngredientRow();
 	let ingRows = $state<IngredientEditorRow[]>(seed.ingredients.length ? ingredientsToRows(seed.ingredients) : [blankRow]);
 	/** The ingredient being edited; the others show as one-line summaries. An empty recipe starts on its blank row. */
@@ -72,12 +81,17 @@
 	let rowErrors = $state<Record<string, string>>({});
 	let saving = $state(false);
 
-	const currentTags = $derived(parseTags(tagText));
-	const sauce = $derived(sauceTitle(title) || currentTags.includes('sauce'));
-	const suggestions = $derived(allTags.filter((t) => !(t === 'sauce' && sauce) && !currentTags.includes(t)));
+	const sauce = $derived((inferSauce && sauceTitle(title)) || categories.includes('sauce'));
+	const currentTags = $derived([...new Set([...categories, ...times, ...parseTags(tagText), ...(sauce ? ['sauce'] : [])])]);
+	const suggestions = $derived(allTags.filter(t => personal(t) && !currentTags.includes(t)));
+
+	function toggleCategory(t: string) {
+		if (t === 'sauce') inferSauce = false;
+		categories = currentTags.includes(t) ? categories.filter(x => x !== t) : [...categories, t];
+	}
 
 	function addTag(t: string) {
-		tagText = [...currentTags, t].join(', ');
+		tagText = [...parseTags(tagText), t].join(', ');
 	}
 
 	function moveRow<T>(list: T[], from: number, to: number) {
@@ -211,6 +225,7 @@
 
 	async function save() {
 		const { draft: valid, errors: errs } = collectDraft();
+		if (parseTags(tagText).some(t => CATEGORIES.includes(t) || TIME_TAGS.includes(t))) errs.push('Choose categories and cooking time above the personal tags field.');
 		if (currentTags.some(isCalculatedTag)) errs.push('Calorie and serving tags are automatic. Remove them from the tags field.');
 		errors = errs;
 		if (!valid || errs.length) {
@@ -221,7 +236,7 @@
 
 		saving = true;
 		try {
-			const body = JSON.stringify({ draft: valid, tags: currentTags, change_note: changeNote.trim() || undefined });
+			const body = JSON.stringify({ draft: valid, tags: currentTags, totalMinutes: minutes ?? null, autoSauce: inferSauce, change_note: changeNote.trim() || undefined });
 			const res = await fetch(recipeId ? `/api/recipes/${recipeId}` : '/api/recipes', {
 				method: recipeId ? 'PUT' : 'POST',
 				headers: { 'content-type': 'application/json' },
@@ -293,7 +308,7 @@
 					Use estimate · {estimate} {estimate === 1 ? 'serving' : 'servings'}
 				</button>
 			{:else}
-				Add a serving count to enable calorie tags.
+				Add a serving count to see nutrition per serving.
 			{/if}
 		</div>
 	{/if}
@@ -423,11 +438,23 @@
 		<input id="source" type="url" bind:value={sourceUrl} placeholder="https://" />
 	</div>
 	<div class="field">
-		<label for="tags">Tags (comma-separated)</label>
+		<label for="minutes">Total time (minutes)</label>
+		<input id="minutes" type="number" step="any" min="0.01" bind:value={minutes} placeholder="Optional" />
+		{#if !minutes && legacyTimes.length}<small class="muted">{legacyTimes[0]}</small>{/if}
+		<h2>Categories</h2>
+		{#each Object.entries(CATEGORY_GROUPS) as [name, values]}
+			<details>
+				<summary>{name} · {values.filter(t => currentTags.includes(t)).join(', ') || 'Choose'}</summary>
+				<div class="chips">
+					{#each values as t}
+						<button type="button" class="chip" class:active={currentTags.includes(t)} aria-pressed={currentTags.includes(t)}
+							onclick={() => toggleCategory(t)}>{t}</button>
+					{/each}
+				</div>
+			</details>
+		{/each}
+		<label for="tags">Personal tags (comma-separated)</label>
 		<input id="tags" type="text" bind:value={tagText} autocapitalize="off" />
-		{#if sauceTitle(title) && !currentTags.includes('sauce')}
-			<p class="hint muted">Tagged as sauce automatically from the title.</p>
-		{/if}
 		{#if suggestions.length}
 			<div class="chips">
 				{#each suggestions as t (t)}
@@ -481,6 +508,8 @@
 </form>
 
 <style>
+	summary { padding: 12px 0; cursor: pointer; border-top: 1px solid var(--border); }
+	#minutes { width: 100%; }
 	.field {
 		margin: 12px 0;
 	}

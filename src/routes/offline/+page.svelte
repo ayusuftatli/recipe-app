@@ -1,5 +1,5 @@
 <script lang="ts">
-	import TagFilters from '$lib/components/TagFilters.svelte';
+	import Filters from '$lib/components/Filters.svelte';
 	import { onMount } from 'svelte';
 	import GroceryList from '$lib/components/GroceryList.svelte';
 	import GroceryRangeChips from '$lib/components/GroceryRangeChips.svelte';
@@ -11,7 +11,7 @@
 	import { formatQty } from '$lib/format';
 	import { buildGroceryList, mergeChecks, rangeEnd, type GroceryCheck, type GroceryData, type GroceryItem, type GroceryRange } from '$lib/grocery';
 	import { flushChecks, loadOffline, queueCheck } from '$lib/offline';
-	import { tagLabel } from '$lib/tags';
+	import { NUTRITION_TAGS, tagLabel } from '$lib/tags';
 	import { filterRecipes, OFFLINE_GROCERIES, OFFLINE_PATH, OFFLINE_PLAN, tagsOf } from '$lib/offline-view';
 	import type { PlanEntry, RecipeDetail } from '$lib/types';
 
@@ -27,13 +27,14 @@
 	let thumbs = $state<Record<string, string>>({});
 	let status = $state<'loading' | 'ready' | 'failed'>('loading');
 	let q = $state('');
-	let tag = $state<string[]>([]);
+	let chapters = $state<import('$lib/filters').Chapter[]>([]);
+	let selection = $state<import('$lib/filters').Selection>({});
 	/** The open recipe, or the plan or grocery view; lives in the URL hash so Back returns to the list. */
 	let id = $state('');
 
 	const view = $derived(id === '' ? 'recipes' : id === OFFLINE_PLAN ? 'plan' : id === OFFLINE_GROCERIES ? 'groceries' : 'recipe');
 	const tags = $derived(tagsOf(recipes));
-	const shown = $derived(filterRecipes(recipes, q, tag));
+	const shown = $derived(filterRecipes(recipes, q, []));
 	const recipe = $derived(recipes.find((r) => r.id === id));
 
 	const list = $derived(
@@ -86,6 +87,7 @@
 		loadOffline()
 			.then((copy) => {
 				recipes = copy.recipes;
+				chapters = copy.chapters;
 				plan = copy.plan;
 				grocery = copy.grocery;
 				pending = copy.pending;
@@ -166,10 +168,13 @@
 		{#if thumb}<img class="hero" src={thumb} alt="" />{/if}
 		<h1>{recipe.current.title}</h1>
 		<div class="row meta">
-			{#each recipe.tags as t (t)}<span class="chip">{tagLabel(t, recipe.partialCalories)}</span>{/each}
+			{#each recipe.tags.filter(t => !NUTRITION_TAGS.includes(t)) as t (t)}<span class="chip">{tagLabel(t, recipe.partialCalories)}</span>{/each}
 			<span class="muted version">Version {recipe.current.version_number}</span>
 		</div>
 		{#key recipe.current.id}
+			{#if recipe.totalMinutes}<p>{recipe.totalMinutes} min</p>{/if}
+			{#if recipe.rating}<p>{'★'.repeat(recipe.rating)}</p>{/if}
+			{#if recipe.cookingNotes}<h2>My cooking notes</h2><p style="white-space:pre-wrap">{recipe.cookingNotes}</p>{/if}
 			<RecipeView version={recipe.current} scalable pinCook />
 		{/key}
 	{:else}
@@ -178,22 +183,27 @@
 {:else if recipes.length === 0}
 	<p class="muted empty">No recipes are saved on this device yet. Open the app once while online and they will be here next time.</p>
 {:else}
-	<div class="search">
-		<Icon name="search" />
-		<input type="search" placeholder="Search title or ingredient" bind:value={q} aria-label="Search" />
-	</div>
-	<TagFilters {tags} selected={tag} change={(next) => (tag = next)} />
-	{#if shown.length === 0}
-		<p class="muted empty">No recipes match.</p>
-	{:else}
-		<ul class="grid">
-			{#each shown as r (r.id)}
-				<li>
-					<RecipeCard href="#{r.id}" title={r.current.title} tags={r.tags} partialCalories={r.partialCalories} photo={r.photo_path ? thumbs[r.photo_path] : undefined} />
-				</li>
-			{/each}
-		</ul>
-	{/if}
+	<Filters offline rows={shown} {tags} {chapters} value={selection} change={s => selection = s}>
+		{#snippet toolbar()}
+			<div class="search toolbar">
+				<Icon name="search" />
+				<input type="search" placeholder="Search title or ingredient" bind:value={q} aria-label="Search" />
+			</div>
+		{/snippet}
+		{#snippet children(rows)}
+			{#if rows.length === 0}
+				<p class="muted empty">No recipes match.</p>
+			{:else}
+				<ul class="grid">
+					{#each rows as r (r.id)}
+						<li>
+							<RecipeCard href="#{r.id}" title={r.current.title} recipe={r} photo={r.photo_path ? thumbs[r.photo_path] : undefined} />
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		{/snippet}
+	</Filters>
 {/if}
 
 <!-- A recipe has its own bar at the bottom of the screen ("Start cooking"). -->
@@ -224,6 +234,7 @@
 		padding-left: 44px;
 		border-radius: 12px;
 	}
+	:global(.along) .grid { grid-template-columns: repeat(auto-fill, minmax(min(150px,100%),1fr)); }
 	.grid {
 		list-style: none;
 		padding: 0;

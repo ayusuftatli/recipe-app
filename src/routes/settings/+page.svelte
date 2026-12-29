@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { refreshAfterNavigation } from '$lib/refresh';
-	import { clearOffline } from '$lib/offline';
+	import { clearOffline, syncAfterWrite } from '$lib/offline';
 
 	let { data, form } = $props();
 	let confirming = $state<string | null>(null);
@@ -43,6 +43,7 @@
 			} else {
 				confirmReplace = false;
 				backupFile = null;
+				void syncAfterWrite().catch(() => {});
 				restoreMessage =
 					`Restored ${data.recipes} recipes, ${data.versions} versions, ${data.foods} foods and ${data.plan} planned meals.` +
 					(data.photos_missing ? ` ${data.photos_missing} recipes came back without their photo (photos are not in the backup).` : '');
@@ -97,7 +98,7 @@
 {/if}
 
 <h2>Backup</h2>
-<p class="muted hint">The JSON file holds all recipes, versions and foods, the meal plan and the grocery list. Photos are not included.</p>
+<p class="muted hint">The JSON file holds all recipes, versions, foods, chapters, ratings, private cooking notes, the meal plan and the grocery list. Photos are not included.</p>
 <div class="row">
 	<a class="btn" href="/api/export" download>Download backup (JSON)</a>
 	<a class="btn" href="/api/export/db" download>Download PostgreSQL backup</a>
@@ -123,7 +124,7 @@
 	{/if}
 	{#if confirmReplace}
 		<div class="card warn">
-			<p>There is already data here. Restoring <strong>replaces all recipes, versions and foods, the meal plan and the grocery list</strong> with the contents of the file.</p>
+			<p>There is already data here. Restoring <strong>replaces all recipes, versions, foods, chapters, ratings, private cooking notes, the meal plan and the grocery list</strong> with the contents of the file.</p>
 			<div class="row">
 				<button class="btn danger" type="button" disabled={restoring} onclick={() => restore(true)}>
 					{restoring ? 'Restoring…' : 'Replace everything'}
