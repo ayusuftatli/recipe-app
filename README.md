@@ -47,7 +47,7 @@ categories qualify only when their upper bound fits the time limit.
 
 **Chapters** can contain hand-picked recipes or saved filters. Select
 **Save as chapter** after filtering to create a smart chapter. Search text
-is separate. The first five chapters appear in the sidebar with pinned
+is separate. The first five chapters appear in the Chapters menu with pinned
 chapters first. Use **My experience** to save or remove stars and private
 cooking notes. These stay with the recipe across revisions, outside the
 assistant draft. Offline copies and version 3 JSON backups include this

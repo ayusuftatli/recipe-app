@@ -104,8 +104,9 @@
 		if (!desktop.current) {
 			selected = null;
 			options = null;
-			return;
 		}
+	});
+	onMount(() => {
 		const controller = new AbortController();
 		fetch('/api/recipes', { signal: controller.signal })
 			.then(async (res) => {
@@ -272,7 +273,9 @@
 		<button class="chip" class:active={includeSauces} aria-pressed={includeSauces}
 			onclick={() => { includeSauces = !includeSauces; if (selected?.tags.includes('sauce')) selected = null; }}>Include sauces</button>
 	{/if}
-	<Filters rows={library} chapters={data.chapters} value={selection} change={s => { selection = s; selected = null; }} hideSauces={!includeSauces}>
+{/if}
+<div class="recipe-options">
+	<Filters persistent rows={library} chapters={data.chapters} value={selection} change={s => { selection = s; selected = null; }} hideSauces={!includeSauces}>
 		{#snippet children(rows)}
 			<div class="library">
 				{#each rows as recipe (recipe.id)}
@@ -286,13 +289,16 @@
 			</div>
 		{/snippet}
 	</Filters>
-{/if}
+</div>
 
 {#if addingTo}
 	<RecipePicker chapters={data.chapters} bind:selection title="Add to {formatDay(addingTo, 'long')}" onPick={add} onClose={() => (addingTo = null)} {busy} {error} />
 {/if}
 
 <style>
+	@media (width < 1024px) {
+		.recipe-options { display: none; }
+	}
 	.week {
 		display: flex;
 		align-items: center;

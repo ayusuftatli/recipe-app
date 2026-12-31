@@ -1,32 +1,39 @@
 <script lang="ts">
 	import Icon, { type IconName } from './Icon.svelte';
 
-	let { tabs }: { tabs: { href: string; label: string; icon: IconName; current: boolean; action?: boolean }[] } = $props();
+	import { getFilterMenu } from '$lib/filter-menu';
+	const menu = getFilterMenu();
+	let { tabs }: { tabs: { href: string; label: string; icon: IconName; current: boolean }[] } = $props();
 </script>
 
-<!-- The top-level sections, at the bottom of the screen. Pages keep clear of it through --tabbar (app.css). -->
 <nav class="tabbar" aria-label="Sections">
 	{#each tabs as tab (tab.href)}
-		<a href={tab.href} class:current={tab.current} class:action={tab.action} aria-current={tab.current ? 'page' : undefined}>
+		<a href={tab.href} class:current={tab.current} aria-current={tab.current ? 'page' : undefined}>
 			<Icon name={tab.icon} size={22} />
 			{tab.label}
 		</a>
 	{/each}
+	{#if menu.control}
+		<button aria-expanded={menu.control.expanded} onclick={menu.control.show}>
+			<Icon name="filters" size={22} /> Filters
+			{#if menu.control.count}<span>{menu.control.count}</span>{/if}
+		</button>
+	{/if}
 </nav>
 
 <style>
 	.tabbar {
-		position: fixed;
-		left: 0;
-		right: 0;
-		bottom: 0;
+		position: sticky;
+		top: calc(60px + env(safe-area-inset-top));
 		z-index: 10;
 		display: flex;
-		padding: 0 max(8px, calc(50% - 372px)) env(safe-area-inset-bottom);
+		margin-bottom: 16px;
 		background: var(--surface);
-		border-top: 1px solid var(--border);
+		border-bottom: 1px solid var(--border);
 	}
-	a {
+	button { padding: 0; background: transparent; border: 0; position: relative; cursor: pointer; }
+	button span { position: absolute; top: 0; left: 55%; border-radius: 12px; padding: 1px 5px; background: var(--accent); color: var(--accent-text); font-size: .68rem; }
+	a, button {
 		flex: 1;
 		display: flex;
 		flex-direction: column;
@@ -43,15 +50,12 @@
 		color: var(--accent);
 	}
 	@media (width < 1024px) {
-		.tabbar { background: var(--bg); gap: 4px; padding-block: 5px calc(5px + env(safe-area-inset-bottom)); }
-		a { height: 52px; border-radius: 14px; gap: 3px; }
+		.tabbar { background: var(--bg); gap: 4px; padding-block: 5px; }
+		a, button { height: 52px; border-radius: 14px; gap: 3px; }
 		a.current { background: var(--accent-soft); }
-		a.action {
-			background: var(--terra);
-			color: var(--accent-text);
-			white-space: nowrap;
-			flex: 1.12;
+		@media (width < 380px) {
+			.tabbar { gap: 0; padding-inline: 3px; }
+			a, button { font-size: .67rem; }
 		}
-		a.action:active { filter: brightness(.9); }
 	}
 </style>

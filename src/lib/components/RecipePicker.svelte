@@ -56,7 +56,7 @@
 </script>
 
 <Sheet {title} {onClose}>
-	<Filters rows={recipes} {chapters} value={selection} change={s => selection = s} hideSauces={!includeSauces && !q.trim()}>
+	<Filters picker rows={recipes} {chapters} value={selection} change={s => selection = s} hideSauces={!includeSauces && !q.trim()}>
 		{#snippet toolbar()}
 			<div class="search toolbar">
 				<Icon name="search" />

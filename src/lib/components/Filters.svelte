@@ -1,21 +1,41 @@
 <script lang="ts" generics="T extends CardData & { id: string }">
 	import { FilterSession } from '$lib/filter-session.svelte';
-	import { type Snippet } from 'svelte';
+	import Icon from './Icon.svelte';
+	import { getFilterMenu } from '$lib/filter-menu';
+	import { tick, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { CATEGORY_GROUPS } from '$lib/categories';
 	import { NEEDS_SERVINGS } from '$lib/tags';
 	import { chips, filterParams, filtered, nutrients, personal, type Selection, type Chapter } from '$lib/filters';
 	import type { CardData } from '$lib/types';
 
-	let { rows, chapters, value, change, toolbar, controls, children, offline = false, compact = false, hideSauces = false, tags }:
+	let { rows, chapters, value, change, toolbar, controls, children, persistent = false, offline = false, compact = false, picker = false, hideSauces = false, tags }:
 		{ rows: T[]; chapters: Chapter[]; value: Selection; change: (s: Selection) => void;
-			toolbar?: Snippet; controls?: Snippet; children: Snippet<[T[]]>; offline?: boolean; compact?: boolean;
+			toolbar?: Snippet; controls?: Snippet; children: Snippet<[T[]]>; persistent?: boolean; offline?: boolean; compact?: boolean; picker?: boolean;
 			hideSauces?: boolean; tags?: string[] } = $props();
+	const menu = getFilterMenu();
 	const desktop = new MediaQuery('(min-width: 1024px)');
 	const session = new FilterSession(() => value, next => change(next));
 	const draft = $derived(session.draft);
 	const open = $derived(session.open);
 	let dialog: HTMLDialogElement;
+	let closeButton = $state<HTMLButtonElement>();
+	let trigger: HTMLElement | null;
+	$effect(() => {
+		if (picker || (persistent && desktop.current) || (compact && !desktop.current)) return;
+		menu.control = {
+			show,
+			get count() { return active.length; },
+			get expanded() { return open || !!draft; }
+		};
+		return () => {
+			if (menu.control?.show === show) menu.control = undefined;
+		};
+	});
+	$effect(() => {
+		if (!desktop.current && open) session.close();
+		if (persistent && desktop.current && draft) dialog.close();
+	});
 	const applied = $derived(value);
 	const current = $derived(draft ?? applied);
 	const visible = $derived(filtered(rows, applied, chapters, hideSauces));
@@ -38,9 +58,16 @@
 		const bounds = { ...current[key], [side]: number(input) };
 		update({ ...current, [key]: bounds.min === undefined && bounds.max === undefined ? undefined : bounds });
 	}
-	function show() {
-		session.show(desktop.current);
+	async function show() {
+		trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		session.show(desktop.current && !picker);
+		await tick();
 		if (session.draft) dialog.showModal();
+		else if (session.open) closeButton?.focus({ preventScroll: true });
+	}
+	function closePanel() {
+		session.close();
+		void tick().then(() => trigger?.focus({ preventScroll: true }));
 	}
 </script>
 
@@ -58,8 +85,8 @@
 
 {#snippet fields()}
 	<div class="row">
-		<strong>Filters</strong>
-		<button class="link-btn" onclick={() => update({})}>Clear filters</button>
+		<h2>Filters</h2>
+		<button class="link-btn" disabled={!chips(current, chapters).length} onclick={() => update({})}>Clear all</button>
 	</div>
 	<label>Chapter
 		<select value={current.chapter ?? ''} onchange={e => update({ ...current, chapter: e.currentTarget.value || undefined })}>
@@ -103,7 +130,9 @@
 
 <div class="tools" class:compact>
 	{@render toolbar?.()}
-	<button class="btn" aria-expanded={open || !!draft} onclick={show}>Filters{active.length ? ' (' + active.length + ')' : ''}</button>
+	{#if picker}
+		<button class="btn" aria-expanded={!!draft} onclick={show}><Icon name="filters" size={18} /> Filters</button>
+	{/if}
 	{@render controls?.()}
 </div>
 <div class="chips">
@@ -116,19 +145,23 @@
 			<a href="/chapters?new=smart&{filterParams(applied)}">Save as chapter</a>
 		{/if}
 	{/if}
-	{#if !offline && !compact}<a href="/chapters">Chapters</a>{/if}
 </div>
-<div class:along={open && desktop.current && !compact}>
-	{#if open && desktop.current}
-		<aside class:compact>
-			<div class="row"><span aria-live="polite">{count} matching</span><button class="link-btn" onclick={() => session.close()}>Close</button></div>
-			{@render fields()}
-		</aside>
-	{/if}
-	<div class="results">
-		<div aria-live="polite" class="muted count">{visible.length} {visible.length === 1 ? 'recipe' : 'recipes'}</div>
-		{@render children(visible)}
-	</div>
+<svelte:window onkeydown={e => { if (open && e.key === 'Escape') closePanel(); }} />
+{#if persistent || (open && desktop.current)}
+	<aside class="filter-rail" class:persistent aria-label="Recipe filters">
+		<div class="panel-top">
+			<span aria-live="polite">{count} {count === 1 ? 'recipe' : 'recipes'}</span>
+			{#if !persistent}
+				<button bind:this={closeButton} class="icon-btn" aria-label="Close filters" onclick={closePanel}><Icon name="close" /></button>
+			{/if}
+		</div>
+		<div class="body">{@render fields()}</div>
+		{#if !persistent}<footer><button class="btn primary" onclick={closePanel}>Done</button></footer>{/if}
+	</aside>
+{/if}
+<div class="results">
+	<div aria-live="polite" class="muted count">{visible.length} {visible.length === 1 ? 'recipe' : 'recipes'}</div>
+	{@render children(visible)}
 </div>
 <dialog bind:this={dialog} aria-label="Recipe filters" onclose={() => session.close()}>
 	{#if draft}
@@ -149,19 +182,38 @@
 	.chips a { padding: 6px; }
 	.row { justify-content: space-between; }
 	.count { font-size: .87rem; margin: 12px 0; }
-	.along { display: grid; grid-template-columns: 276px minmax(0,1fr); align-items: start; gap: 24px; }
 	.results { min-width: 0; }
-	aside, dialog { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
-	aside { padding: 16px; position: sticky; top: 72px; max-height: calc(100dvh - 88px); overflow: auto; }
-	aside.compact { max-height: 45dvh; position: static; }
+	.chips:empty, .tools:empty { display: none; }
+	h2 { font: 28px Georgia, serif; margin: 0; }
+	.link-btn:disabled { opacity: .5; cursor: default; }
+	aside, dialog { color: var(--text); background: var(--surface); }
+	.filter-rail { position: fixed; inset: var(--nav-height) 0 0 auto; z-index: 20; width: var(--filter-width); display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+	.panel-top { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); color: var(--muted); padding: 6px 12px 6px 18px; font-size: .9rem; }
+	.filter-rail.persistent {
+		inset: var(--nav-height) auto 0 0;
+		border-left: 0;
+		border-right: 1px solid var(--border);
+	}
+	.persistent .panel-top { order: 1; padding: 14px 20px; border: 0; border-top: 1px solid var(--border); }
+	.persistent .body { padding: 28px 20px; }
+	@media (width < 1024px) {
+		.filter-rail.persistent { display: none; }
+	}
+	.panel-top button { color: inherit; gap: 6px; }
+	.filter-rail footer button { width: 100%; }
+	.body .row { margin-bottom: 18px; }
+	.body .chip { min-height: 36px; cursor: pointer; }
+	.body .chip:hover { border-color: var(--accent); }
+	.body summary::marker { color: var(--muted); }
 	details { border-top: 1px solid var(--border); }
-	summary { font-weight: 600; cursor: pointer; padding: 13px 0; }
+	summary { font-size: .93rem; font-weight: 600; cursor: pointer; padding: 13px 0; }
 	label, .limits { display: grid; gap: 6px; margin: 10px 0; font-size: .88rem; }
-	.limits { grid-template-columns: repeat(2, minmax(0,1fr)); }
+	.limits { margin-block: 0 14px; grid-template-columns: repeat(2, minmax(0,1fr)); }
 	.limits strong { grid-column: 1/-1; }
 	input, select { min-width: 0; width: 100%; padding: 9px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--bg); font-size: 16px; }
-	dialog { padding: 0; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; }
+	dialog { margin: 0 auto 0 0; padding: 0; inset: 0; width: min(100%, 420px); height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; }
+	dialog::backdrop { background: rgb(15 33 28 / .38); }
 	dialog[open] { display: flex; flex-direction: column; }
-	.body { flex: 1; overflow: auto; overscroll-behavior: contain; padding: calc(18px + env(safe-area-inset-top)) 18px 24px; }
+	.body { flex: 1; scrollbar-width: thin; overflow: auto; overscroll-behavior: contain; padding: calc(18px + env(safe-area-inset-top)) 18px 24px; }
 	footer { justify-content: space-between; padding: 14px 18px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
 </style>

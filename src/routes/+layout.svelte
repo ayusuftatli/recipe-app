@@ -1,37 +1,40 @@
 <script lang="ts">
 	import '../app.css';
+	import { setFilterMenu, type FilterControl } from '$lib/filter-menu';
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { browseHref, readSelection } from '$lib/filters';
 	import Icon from '$lib/components/Icon.svelte';
-	import TabBar from '$lib/components/TabBar.svelte';
 	import { syncOffline } from '$lib/offline';
 	import { OFFLINE_PATH, offlineHref } from '$lib/offline-view';
 
 	let { children } = $props();
+	const menu = $state<{ control?: FilterControl }>({});
+	setFilterMenu(menu);
 
 	const path = $derived(page.url.pathname);
 	const selectedPath = $derived(navigating.to?.url.pathname ?? path);
 	const offlinePage = $derived(path === OFFLINE_PATH);
-	/** The top-level pages share a tab bar at the bottom of the screen. */
 	const TABS = [
-		{ route: '/', href: '/', label: 'Recipes', icon: 'book' },
-		{ route: '/plan', href: '/plan', label: 'Plan', icon: 'calendar' },
-		{ route: '/groceries', href: '/groceries', label: 'Groceries', icon: 'cart' }
+		{ route: '/', href: '/', label: 'Cookbook', icon: 'book' },
+		{ route: '/chapters', href: '/chapters', label: 'Chapters', icon: 'chapters' },
+		{ route: '/plan', href: '/plan', label: 'Meal plan', icon: 'calendar' },
+		{ route: '/groceries', href: '/groceries', label: 'Grocery list', icon: 'cart' }
 	] as const;
 	const addRecipe = { href: '/recipes/new', label: 'Add recipe', icon: 'plus' } as const;
 	const chapters = $derived(page.data.chapters ?? []);
 	const selection = $derived(page.state.selection ?? readSelection(page.url.searchParams));
 	const split = $derived(page.route.id === '/recipes/[id]' && !page.error && !!page.data.collection);
-	const tabbed = $derived(!page.error && TABS.some((t) => t.route === page.route.id));
+	let shortcuts = $state<HTMLDivElement>();
 	let online = $state(true);
 
 	const recipeHref = $derived(`/recipes/${page.params.id}`);
 	/** Pages below the list get a back arrow to their parent and say where you are. */
 	const sub = $derived.by((): { back: string; backLabel: string; label: string } | null => {
 		switch (page.route.id) {
-			case '/chapters': return { back: '/', backLabel: 'Back to recipes', label: 'Chapters' };
+			case '/chapters':
+				return page.url.searchParams.has('new') ? { back: '/chapters', backLabel: 'All chapters', label: 'Chapters' } : null;
 			case '/recipes/new':
 				return {
 					back: TABS.find((tab) => tab.href === cameFrom)?.href ?? '/',
@@ -75,6 +78,7 @@
 	// Every page shown while online refreshes the copy kept on this device for
 	// offline use, so it also reflects a login or an edit made a moment ago.
 	afterNavigate((nav) => {
+		shortcuts?.hidePopover?.();
 		cameFrom = nav.from && nav.type !== 'popstate' && nav.type !== 'enter' ? nav.from.url.pathname : null;
 		if (navigator.onLine && path !== '/login' && !offlinePage) syncOffline().catch(() => {});
 	});
@@ -96,51 +100,61 @@
 
 {#if path !== '/login'}
 	{#if !offlinePage}
-		<aside class="pantry">
-			<a href="/" class="wordmark"><Icon name="book" size={25} /> Recipe Box</a>
+		<div class="pantry" class:secondary={!!sub}>
+			<a href="/" class="wordmark"><Icon name="book" size={24} /> Recipe Box</a>
 			<nav aria-label="Main">
 				{#each TABS as tab}
 					{@const active = selectedPath === tab.href || (tab.href === '/' && selectedPath.startsWith('/recipes/') && selectedPath !== addRecipe.href)}
 					<a href={tab.href} aria-current={active ? 'page' : undefined}>
-						<Icon name={tab.icon} /> {tab.route === '/plan' ? 'Meal plan' : tab.route === '/' ? 'Cookbook' : 'Grocery list'}
+						<Icon name={tab.icon} size={18} /> {tab.label}
 					</a>
+					{#if tab.route === '/chapters' && chapters.length}
+						<button class="shortcuts" popovertarget="chapter-links" aria-label="Chapter shortcuts"><Icon name="down" size={16} /></button>
+						<div popover="auto" id="chapter-links" bind:this={shortcuts}>
+							<div class="eyebrow">Quick access</div>
+							{#each chapters.slice(0, 5) as chapter}
+								<a href={browseHref('', { chapter: chapter.id })} aria-current={selection.chapter === chapter.id ? 'true' : undefined}>{chapter.name}</a>
+							{/each}
+							<a href="/chapters?new=manual"><Icon name="plus" size={16} /> New chapter</a>
+						</div>
+					{/if}
 				{/each}
-				<a class="add-recipe" href={addRecipe.href} aria-current={selectedPath === addRecipe.href ? 'page' : undefined}>
-					<Icon name={addRecipe.icon} /> {addRecipe.label}
+			</nav>
+			<div class="actions">
+				<a class="add-recipe" href={addRecipe.href} aria-label={addRecipe.label} aria-current={selectedPath === addRecipe.href ? 'page' : undefined}>
+					<Icon name="plus" size={19} /><span>Add recipe</span>
 				</a>
-			</nav>
-			<nav aria-label="Chapters" class="chapters">
-				<div class="eyebrow">Chapters</div>
-				{#each chapters.slice(0, 5) as chapter}
-					<a href={browseHref('', { chapter: chapter.id })} aria-current={selection.chapter === chapter.id ? 'true' : undefined}>{chapter.name}</a>
-				{/each}
-				<a href="/chapters">View all chapters</a>
-				<a href="/chapters?new=manual">+ New chapter</a>
-			</nav>
-			<a class="settings" href="/settings" aria-current={selectedPath === '/settings' ? 'page' : undefined}><Icon name="settings" /> Settings</a>
-		</aside>
-	{/if}
-	<header class:split class:topLevel={!sub && !offlinePage}>
-		{#if sub}
-			<a class="icon-btn" href={sub.back} aria-label={sub.backLabel} onclick={goBack}>
-				<Icon name="back" size={24} />
-				{#if !sub.label}<span class="back-label">Recipes</span>{/if}
-			</a>
-			<span class="where">{sub.label}</span>
-		{:else}
-			<!-- Offline, the views live in the hash of one page: an empty hash is its recipe list. -->
-			<a class="brand" href={offlinePage ? '#' : '/'}><Icon name="book" size={23} /> Recipe Box</a>
-		{/if}
-		{#if !offlinePage}
-			<nav>
-				{#if page.route.id === '/recipes/[id]' && !page.error}
-					<a class="btn small" href="{recipeHref}/edit"><Icon name="edit" size={18} /> Edit</a>
-				{:else if !sub}
-					<a href="/settings" class="icon-btn" aria-label="Settings" title="Settings"><Icon name="settings" size={22} /></a>
+				<a href="/settings" aria-label="Settings" title="Settings" aria-current={selectedPath === '/settings' ? 'page' : undefined}><Icon name="settings" /></a>
+				{#if menu.control}
+					<button class="filter-toggle" aria-expanded={menu.control.expanded} onclick={menu.control.show}>
+						<Icon name="filters" size={18} /> Filters
+						{#if menu.control.count}<span>{menu.control.count}</span>{/if}
+					</button>
 				{/if}
-			</nav>
-		{/if}
-	</header>
+			</div>
+		</div>
+	{/if}
+	{#if sub || offlinePage}
+		<header class:split>
+			{#if sub}
+				<a class="icon-btn" href={sub.back} aria-label={sub.backLabel} onclick={goBack}>
+					<Icon name="back" size={24} />
+					{#if !sub.label}<span class="back-label">Recipes</span>{/if}
+				</a>
+				<span class="where">{sub.label}</span>
+			{:else}
+				<!-- Offline, the views live in the hash of one page: an empty hash is its recipe list. -->
+				<a class="brand" href={offlinePage ? '#' : '/'}><Icon name="book" size={23} /> Recipe Box</a>
+			{/if}
+			{#if !offlinePage}
+				<nav>
+					{#if page.route.id === '/recipes/[id]' && !page.error}
+						<a class="btn small" href="{recipeHref}/edit"><Icon name="edit" size={18} /> Edit</a>
+					{/if}
+				</nav>
+			{/if}
+		</header>
+	{/if}
 	{#if offlinePage || !online}
 		<p class="offline-banner" role="status">
 			Offline: read-only
@@ -156,13 +170,6 @@
 <main class:split class:wide={path === '/' || path === '/plan' || page.route.id === '/recipes/[id]'}>
 	{@render children()}
 </main>
-
-{#if tabbed}
-	<TabBar tabs={[
-		...TABS.map((t) => ({ ...t, current: selectedPath === t.route })),
-		{ ...addRecipe, current: selectedPath === addRecipe.href, action: true }
-	]} />
-{/if}
 
 <style>
 	header {
@@ -213,60 +220,96 @@
 		padding-right: 4px;
 	}
 
-	.pantry, .back-label { display: none; }
+
+	.pantry, .pantry nav, .actions, .pantry a, .pantry button {
+		display: flex;
+		align-items: center;
+	}
+	.pantry {
+		position: sticky;
+		top: 0;
+		z-index: 22;
+		height: var(--nav-height);
+		padding-inline: max(var(--gutter), calc((100% - 1580px) / 2 + var(--gutter)));
+		gap: clamp(16px, 3vw, 56px);
+		background: #123d39;
+		color: #fff7e6;
+	}
+	.pantry nav, .actions { gap: 4px; }
+	.actions { margin-left: auto; gap: 10px; }
+	.pantry a, .pantry button {
+		gap: 7px;
+		min-height: 42px;
+		padding: 8px 12px;
+		color: inherit;
+		font-size: .94rem;
+		text-decoration: none;
+		white-space: nowrap;
+		border: 0;
+		background: transparent;
+		border-radius: 9px;
+		cursor: pointer;
+	}
+	.pantry a:hover, .pantry button:hover { background: #ffffff14; }
+	.pantry [aria-current], .pantry button[aria-expanded=true] { background: #ffffff24; }
+	.pantry .wordmark { font: bold italic 26px Georgia, serif; letter-spacing: -.8px; padding-inline: 0; gap: 10px; }
+	.pantry .add-recipe { background: #ffb79b; color: #421c10; font-weight: 600; }
+	.pantry .add-recipe:hover { background: #ffd1bf; }
+	.pantry .filter-toggle { border: 1px solid #ffffff50; }
+	.filter-toggle span { border-radius: 30px; padding: 1px 6px; font-size: .76rem; background: #ffb79b; color: #421c10; }
+	.pantry .shortcuts { anchor-name: --chapter-button; padding-inline: 6px; margin-left: -10px; }
+	#chapter-links {
+		position: fixed;
+		inset: var(--nav-height) auto auto 30%;
+		position-anchor: --chapter-button;
+		left: anchor(left);
+		translate: -45% 0;
+		margin: 0;
+		width: 244px;
+		padding: 14px;
+		background: var(--surface);
+		color: var(--text);
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		box-shadow: var(--shadow);
+	}
+	#chapter-links .eyebrow { margin: 4px 12px 8px; }
+	#chapter-links a { white-space: normal; overflow-wrap: anywhere; }
+	#chapter-links a:hover, #chapter-links a[aria-current] { background: var(--accent-soft); }
+	.back-label { display: none; }
 	@media (min-width: 1024px) {
-		.pantry {
-			display: flex;
-			flex-direction: column;
-			position: fixed;
-			inset: 0 auto 0 0;
-			width: var(--rail);
-			background: #123d39;
-			color: #fff7e6;
-			padding: 38px 18px 24px;
-			overflow-y: auto;
-			gap: 34px;
-		}
-		.pantry a {
-			display: flex;
-			align-items: center;
-			gap: 12px;
-			padding: 11px 14px;
-			margin-bottom: 4px;
-			border-radius: 8px;
-			color: inherit;
-			text-decoration: none;
-			overflow-wrap: anywhere;
-		}
-		.pantry a:hover { background: #ffffff10; }
-		.pantry a[aria-current] { background: #ffffff21; font-weight: 600; }
-		.pantry .add-recipe {
-			margin-top: 16px;
-			color: #421c10;
-			background: #ffb79b;
-			font-weight: 600;
-		}
-		.pantry .add-recipe:hover, .pantry .add-recipe[aria-current] { background: #ffd1bf; }
-		.pantry .wordmark {
-			font: bold italic clamp(23px, 2vw, 29px) Georgia, serif;
-			letter-spacing: -0.8px;
-			padding: 2px 6px;
-		}
-		.chapters { font-size: .92rem; }
-		.chapters a { padding-block: 8px; }
-		.chapters .eyebrow { color: #b7d4ca; margin: 0 14px 14px; }
-		.pantry .settings { margin-top: auto; }
-		.topLevel { display: none; }
 		.split .back-label { display: inline; margin-right: 8px; }
-		.pantry + header { padding-inline: var(--gutter); background: var(--bg); }
+		.pantry + header { top: var(--nav-height); padding-inline: var(--gutter); background: var(--bg); }
 		main.wide { max-width: 1580px; padding-inline: var(--gutter); }
 	}
+	@media (1024px <= width < 1160px) {
+		.pantry { gap: 18px; }
+		.pantry a, .pantry button { padding-inline: 8px; }
+		.pantry nav > a :global(svg) { display: none; }
+	}
 	@media (width < 1024px) {
+		.pantry.secondary { display: none; }
+		.pantry { flex-wrap: wrap; height: auto; gap: 0; padding: calc(8px + env(safe-area-inset-top)) 14px 6px; }
+		.pantry .wordmark { font-size: 23px; }
+		.actions { gap: 4px; }
+		.actions a, .actions button { padding-inline: 9px; }
+		.pantry nav { order: 3; width: 100%; justify-content: space-between; margin-top: 6px; }
+		.pantry nav > a { flex: 1; justify-content: center; padding-inline: 4px; font-size: .85rem; }
+		.pantry .shortcuts, .add-recipe span { display: none; }
 		header { background: #123d39; color: #fff7e6; border-bottom: 0; min-height: 60px; }
 		header .brand, header .icon-btn { color: inherit; }
 		header .brand { display: flex; gap: 10px; align-items: center; font: bold italic 25px Georgia, serif; letter-spacing: -.8px; }
 		header .back-label { display: inline; margin-right: 8px; }
 		header .where { font: 21px Georgia, serif; }
 		header .btn { background: #ffffff14; color: inherit; border-color: #ffffff35; }
+	}
+	@media (width < 560px) {
+		.pantry nav > a { flex-direction: column; font-size: .73rem; gap: 3px; padding: 5px 0; }
+		.pantry .wordmark { font-size: 21px; gap: 5px; }
+	}
+	@media (width < 390px) {
+		.pantry { padding-inline: 8px; }
+		.wordmark :global(svg), .filter-toggle :global(svg) { display: none; }
+		.actions a, .actions button { padding-inline: 7px; }
 	}
 </style>

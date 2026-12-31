@@ -1,6 +1,8 @@
 <script lang="ts" module>
 	// Outline icons on a 24 px grid, drawn in the current text colour.
 	const ICONS = {
+		chapters: '<path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-4.5L5 21z"/><path d="M9 8h6"/>',
+		filters: '<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
 		back: '<path d="m15 18-6-6 6-6"/>',
 		next: '<path d="m9 18 6-6-6-6"/>',
 		down: '<path d="m6 9 6 6 6-6"/>',

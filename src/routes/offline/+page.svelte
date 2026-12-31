@@ -111,6 +111,16 @@
 
 <svelte:head><title>{recipe ? `${recipe.current.title} · ` : ''}Recipe Box (offline)</title></svelte:head>
 
+{#if status === 'ready' && view !== 'recipe'}
+	<TabBar
+		tabs={[
+			{ href: '#', label: 'Recipes', icon: 'book', current: view === 'recipes' },
+			{ href: `#${OFFLINE_PLAN}`, label: 'Plan', icon: 'calendar', current: view === 'plan' },
+			{ href: `#${OFFLINE_GROCERIES}`, label: 'Groceries', icon: 'cart', current: view === 'groceries' }
+		]}
+	/>
+{/if}
+
 {#if status === 'loading'}
 	<p class="muted empty">Loading saved recipes…</p>
 {:else if status === 'failed'}
@@ -206,17 +216,6 @@
 	</Filters>
 {/if}
 
-<!-- A recipe has its own bar at the bottom of the screen ("Start cooking"). -->
-{#if status === 'ready' && view !== 'recipe'}
-	<TabBar
-		tabs={[
-			{ href: '#', label: 'Recipes', icon: 'book', current: view === 'recipes' },
-			{ href: `#${OFFLINE_PLAN}`, label: 'Plan', icon: 'calendar', current: view === 'plan' },
-			{ href: `#${OFFLINE_GROCERIES}`, label: 'Groceries', icon: 'cart', current: view === 'groceries' }
-		]}
-	/>
-{/if}
-
 <style>
 	.search {
 		position: relative;
@@ -234,7 +233,6 @@
 		padding-left: 44px;
 		border-radius: 12px;
 	}
-	:global(.along) .grid { grid-template-columns: repeat(auto-fill, minmax(min(150px,100%),1fr)); }
 	.grid {
 		list-style: none;
 		padding: 0;

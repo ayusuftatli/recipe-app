@@ -48,7 +48,7 @@
 	<h1>{data.chapters.find(c => c.id === selection.chapter)?.name ?? (chips(selection, data.chapters).length ? 'Filtered recipes' : 'All recipes')}</h1>
 </div>
 
-<Filters rows={data.recipes} chapters={data.chapters} tags={data.tags} value={selection} change={s => replaceState(browseHref(data.q, s), { ...page.state, selection: $state.snapshot(s) })}>
+<Filters persistent rows={data.recipes} chapters={data.chapters} tags={data.tags} value={selection} change={s => replaceState(browseHref(data.q, s), { ...page.state, selection: $state.snapshot(s) })}>
 	{#snippet toolbar()}
 		<div class="toolbar">
 			<form class="search" method="GET" action="/" onsubmit={(e) => e.preventDefault()}>
@@ -87,7 +87,6 @@
 </Filters>
 
 <style>
-	:global(.along) .grid:not(.list) { grid-template-columns: repeat(auto-fill,minmax(min(175px,100%),1fr)); }
 	@media (width < 560px) {
 		.views button[aria-pressed='true'] { display: none; }
 		.views { border: 1px solid var(--border); border-radius: 10px; }

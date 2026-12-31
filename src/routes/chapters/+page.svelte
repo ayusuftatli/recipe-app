@@ -41,7 +41,7 @@
 	</form>
 {:else}
 	<a class="btn primary" href="/chapters?new=manual">+ New chapter</a>
-	<p class="muted">For a smart chapter, apply filters in the <a href="/">cookbook</a> and choose Save as chapter. The sidebar shows the first five chapters, pinned ones first.</p>
+	<p class="muted">For a smart chapter, apply filters in the <a href="/">cookbook</a> and choose Save as chapter. The Chapters menu shows the first five shortcuts, pinned ones first.</p>
 	{#each data.chapters as c, i (c.id)}
 		<section class="card">
 			<div class="eyebrow">{c.pinned ? 'Pinned · ' : ''}{c.rules ? 'Smart' : 'Manual'} · {filtered(recipes, {chapter:c.id}, data.chapters).length} recipes</div>

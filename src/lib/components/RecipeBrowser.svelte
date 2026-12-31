@@ -73,7 +73,7 @@
 	@media (min-width: 1024px) {
 		.browser {
 			position: fixed;
-			inset: 0 auto 0 var(--rail);
+			inset: var(--nav-height) auto 0 0;
 			width: var(--browser);
 			display: flex;
 			flex-direction: column;
