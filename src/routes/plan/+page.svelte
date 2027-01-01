@@ -12,8 +12,7 @@
 	import { addDays, formatDay, formatWeek, localDay, weekDays, weekStart } from '$lib/dates';
 
 	import { dailyNutrition, formatNutrient, NUTRIENT_KEYS, NUTRIENT_LABELS } from '$lib/nutrition';
-	import { Meal } from '$lib/schema';
-	import { formatQty, photoUrl } from '$lib/format';
+	import { photoUrl } from '$lib/format';
 	import { pantryImage } from '$lib/pantry';
 	import { stepServings } from '$lib/scaling';
 	import type { PlanEntry, RecipeSummary } from '$lib/types';
@@ -44,27 +43,9 @@
 	let addingTo = $state<string | null>(null);
 	let busy = $state(false);
 	let error = $state('');
-	let scheduling = $state('');
-	let mealDate = $state('');
-	let meal = $state('Lunch');
-	let confirmation = $state('');
-	const batchesById = $derived(new Map(data.batches.map(b => [b.id, b])));
-	const available = $derived(data.batches.filter(b => b.remaining > 0));
-
-	async function schedule(batch: (typeof data.batches)[number]) {
-		const date = mealDate;
-		const servings = Math.min(1, batch.remaining);
-		if (await send('/api/plan', 'POST', {
-			date, meal, servings, batch_id: batch.id, recipe_id: batch.recipe_id
-		})) {
-			confirmation = `${meal} added for ${formatDay(date)} · ${batch.title}`;
-			mealDate = addDays(date, 1);
-		}
-	}
 
 	async function send(path: string, method: 'POST' | 'PATCH' | 'DELETE', body?: unknown): Promise<boolean> {
 		busy = true;
-		confirmation = '';
 		error = '';
 		try {
 			const res = await fetch(path, {
@@ -201,38 +182,6 @@
 
 	{#if error && !addingTo}<p class="error" role="alert">{error}</p>{/if}
 
-	{#if available.length}
-		<section class="batches card">
-			<h2>Available portions</h2>
-			{#each available as batch (batch.id)}
-				<div class="batch">
-					<div>
-						<strong>{batch.title}</strong>
-						<div class="muted">Cook {formatDay(batch.date)} · {formatQty(batch.remaining)} of {batch.servings} left</div>
-					</div>
-					<button class="btn small" disabled={busy} aria-expanded={scheduling === batch.id}
-						onclick={() => {
-							scheduling = scheduling === batch.id ? '' : batch.id;
-							mealDate = week && week > batch.date ? week : addDays(batch.date, 1);
-							confirmation = '';
-						}}>{scheduling === batch.id ? 'Done' : 'Schedule'}</button>
-				</div>
-				{#if scheduling === batch.id}
-					<form onsubmit={e => { e.preventDefault(); void schedule(batch); }}>
-						<label>Eat on<input type="date" min={batch.date} required bind:value={mealDate} disabled={busy} /></label>
-						<label>Meal<select bind:value={meal} disabled={busy}>
-							{#each Meal.options as name}<option>{name}</option>{/each}
-						</select></label>
-						<button class="btn primary" disabled={busy}>Add {formatQty(Math.min(1, batch.remaining))} serving</button>
-					</form>
-				{/if}
-			{/each}
-		</section>
-	{:else if data.entries.some(e => !e.is_batch && !e.batch_id && e.recipe_servings && days.includes(e.date))}
-		<p class="muted">Cooking for several days? Choose <strong>••• → Cook as a batch</strong> on a meal.</p>
-	{/if}
-	{#if confirmation}<p role="status">{confirmation}</p>{/if}
-
 	<ul class="days">
 		{#each days as day (day)}
 			{@const entries = byDay.get(day) ?? []}
@@ -267,15 +216,14 @@
 					<ul class="entries">
 						{#each entries as entry (entry.id)}
 							{@const shown = entry.servings ?? entry.recipe_servings}
-							{@const source = entry.batch_id && batchesById.get(entry.batch_id)}
 							<li>
 								<a class="recipe" href="/recipes/{entry.recipe_id}" draggable={desktop.current ? !busy : undefined}
 									ondragstart={(e) => drag(e, entry)} ondragend={clearDrag}>
 									<img class="cover" src={entry.photo_path ? photoUrl(entry.photo_path, desktop.current ? 'full' : 'thumb') : pantryImage(entry.title)}
 										alt="" loading="lazy" draggable="false" />
 									<span class="title">
-										{#if entry.is_batch}<small>Cook batch</small>
-										{:else if entry.batch_id}<small>{entry.meal ?? 'Meal'} · {source ? formatDay(source.date) + ' batch' : 'from batch'}</small>
+										{#if entry.is_batch}<small>Cooking only</small>
+										{:else if entry.batch_id}<small>{entry.meal ?? 'Meal'} · already prepared</small>
 										{:else if entry.meal}<small>{entry.meal}</small>{/if}
 										{entry.title}
 									</span>
@@ -289,18 +237,6 @@
 										}}>•••</button>
 									{#if options === entry.id}
 										<div class="popover">
-											{#if !entry.batch_id && (entry.recipe_servings || entry.is_batch)}
-												<button class="link-btn" disabled={busy} onclick={() => {
-													options = null;
-													void send(`/api/plan/${entry.id}`, 'PATCH', { is_batch: !entry.is_batch });
-												}}>{entry.is_batch ? 'Make a regular meal' : 'Cook as a batch'}</button>
-											{/if}
-											{#if entry.batch_id}
-												<label>Meal<select value={entry.meal} disabled={busy}
-													onchange={e => send(`/api/plan/${entry.id}`, 'PATCH', { meal: e.currentTarget.value })}>
-													{#each Meal.options as name}<option>{name}</option>{/each}
-												</select></label>
-											{/if}
 											<label>Move to
 												{@render moveSelect(entry)}
 											</label>
@@ -318,9 +254,6 @@
 										<span class="muted written">As written</span>
 									{/if}
 								</div>
-								{#if entry.is_batch}
-									<div class="shopped muted">{formatQty(batchesById.get(entry.id)?.remaining ?? 0)} left to schedule</div>
-								{/if}
 								{#if entry.shopped && !entry.batch_id}
 									<div class="shopped muted">
 										<Icon name="check" size={16} /> Shopped for
@@ -382,13 +315,6 @@
 {/if}
 
 <style>
-	.batches { padding: 14px 18px; margin-bottom: 20px; }
-	.batches h2 { font: 21px Georgia, serif; margin: 0 0 6px; }
-	.batch, .batches form { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
-	.batch { justify-content: space-between; overflow-wrap: anywhere; }
-	.batch .muted, .batches label { font-size: .85rem; }
-	.batches form { flex-wrap: wrap; align-items: flex-end; }
-	.batches input, .batches select { display: block; min-height: 44px; margin-top: 4px; }
 	.title small { display: block; font: 600 .78rem/1.4 system-ui; color: var(--accent); margin-bottom: 3px; }
 	.nutrition { font-size: .8rem; margin-top: 6px; }
 	.nutrition summary { cursor: pointer; color: var(--accent); }

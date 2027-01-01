@@ -57,24 +57,6 @@ export async function listPlan(from: string, to: string): Promise<PlanEntry[]> {
 	});
 }
 
-// Include allocations outside the displayed week.
-export async function listBatches() {
-	const used = db.select({
-		id: planEntries.batchId,
-		total: sql<number>`sum(${planEntries.servings})`.as('used')
-	}).from(planEntries).groupBy(planEntries.batchId).as('allocations');
-	return db.select({
-		id: planEntries.id, date: planEntries.date, recipe_id: planEntries.recipeId,
-		title: recipeVersions.title, servings: planEntries.servings,
-		remaining: sql<number>`round((${planEntries.servings} - coalesce(${used.total}, 0))::numeric, 9)::float8`
-	}).from(planEntries)
-		.innerJoin(recipes, eq(recipes.id, planEntries.recipeId))
-		.innerJoin(recipeVersions, eq(recipeVersions.id, recipes.currentVersionId))
-		.leftJoin(used, eq(used.id, planEntries.id))
-		.where(eq(planEntries.isBatch, true))
-		.orderBy(asc(planEntries.date));
-}
-
 // Lock the batch before reading reservations so concurrent edits cannot spend the same portion.
 async function lockBatch(tx: Tx, id: string) {
 	await tx.select({ id: planEntries.id }).from(planEntries).where(eq(planEntries.id, id)).for('update');
@@ -90,19 +72,13 @@ async function checkBatch(tx: Tx, id: string) {
 }
 
 /** Puts a recipe at the end of a day. Returns the new entry's id, or null when the recipe does not exist. */
-export async function addPlanEntry({ date, recipe_id, servings, batch_id, meal }: AddPlanEntryRequest): Promise<string | null> {
+export async function addPlanEntry({ date, recipe_id, servings }: AddPlanEntryRequest): Promise<string | null> {
 	return db.transaction(async (tx) => {
 		const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(eq(recipes.id, recipe_id)).for('key share');
 		if (!recipe) return null;
-		if (batch_id) {
-			const [batch] = await tx.select().from(planEntries).where(eq(planEntries.id, batch_id)).for('update');
-			if (!batch?.isBatch || batch.recipeId !== recipe_id) error(409, 'This batch is unavailable.');
-		}
 		const id = uuid();
 		await tx.insert(planEntries)
-			.values({ id, date, recipeId: recipe_id, batchId: batch_id, meal,
-				servings: servings ?? (batch_id ? 1 : null), position: await endOfDay(tx, date), createdAt: new Date().toISOString() });
-		if (batch_id) await checkBatch(tx, batch_id);
+			.values({ id, date, recipeId: recipe_id, servings: servings ?? null, position: await endOfDay(tx, date), createdAt: new Date().toISOString() });
 		return id;
 	});
 }
@@ -115,29 +91,17 @@ export async function patchPlanEntry(id: string, patch: PatchPlanEntryRequest): 
 		const set: Partial<typeof planEntries.$inferInsert> = {};
 		if (entry.batchId) {
 			await lockBatch(tx, entry.batchId);
-			if (patch.is_batch !== undefined || patch.shopped !== undefined)
-				error(409, 'Shopping belongs to the cooking batch.');
+			if (patch.shopped !== undefined) error(409, 'Ingredients already accounted for.');
 		}
 		if (patch.servings !== undefined) set.servings = patch.servings;
-		if (patch.is_batch !== undefined) set.isBatch = patch.is_batch;
-		if (patch.meal) set.meal = patch.meal;
-		if (patch.is_batch ?? entry.isBatch) {
-			set.meal = null;
-			if (!entry.isBatch) {
-				const [recipe] = await tx.select({ servings: recipeVersions.servings }).from(recipes)
-					.innerJoin(recipeVersions, eq(recipeVersions.id, recipes.currentVersionId))
-					.where(eq(recipes.id, entry.recipeId));
-				if (!recipe?.servings) error(409, 'Set servings in the recipe first.');
-				set.servings = patch.servings ?? entry.servings ?? recipe.servings;
-			}
-		}
+		if (entry.isBatch && patch.servings === null) error(409, 'Choose a serving count.');
 		if (patch.shopped !== undefined) set.shopped = patch.shopped;
 		if (patch.date !== undefined && patch.date !== entry.date) {
 			set.date = patch.date;
 			set.position = await endOfDay(tx, patch.date);
 		}
 		if (Object.keys(set).length > 0) await tx.update(planEntries).set(set).where(eq(planEntries.id, id));
-		if (entry.batchId || entry.isBatch || patch.is_batch) await checkBatch(tx, entry.batchId ?? id);
+		if (entry.batchId || entry.isBatch) await checkBatch(tx, entry.batchId ?? id);
 		return true;
 	});
 }

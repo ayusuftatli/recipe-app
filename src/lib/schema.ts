@@ -115,10 +115,8 @@ const PlannedServings = z.number().positive().max(1000).nullable();
 export const AddPlanEntryRequest = z.object({
 	date: Day,
 	recipe_id: z.string().min(1),
-	batch_id: z.string().min(1).optional(),
-	meal: Meal.optional(),
 	servings: PlannedServings.optional()
-});
+}).strict();
 export type AddPlanEntryRequest = z.infer<typeof AddPlanEntryRequest>;
 
 /**
@@ -126,7 +124,7 @@ export type AddPlanEntryRequest = z.infer<typeof AddPlanEntryRequest>;
  * is cooked, or says whether its ingredients have been bought.
  */
 export const PatchPlanEntryRequest = z
-	.object({ date: Day.optional(), servings: PlannedServings.optional(), shopped: z.boolean().optional(), is_batch: z.boolean().optional(), meal: Meal.optional() })
+	.object({ date: Day.optional(), servings: PlannedServings.optional(), shopped: z.boolean().optional() }).strict()
 	.refine((p) => Object.keys(p).length > 0, 'Nothing to change');
 export type PatchPlanEntryRequest = z.infer<typeof PatchPlanEntryRequest>;
 
