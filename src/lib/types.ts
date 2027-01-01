@@ -126,6 +126,11 @@ export interface MatchStatus {
 
 /** A recipe on a day of the meal plan, with what the plan shows of the recipe's current version. */
 export interface PlanEntry {
+	is_batch?: boolean;
+	batch_id?: string | null;
+	meal?: string | null;
+	perServing?: Nutrients | null;
+	partial?: boolean;
 	id: string;
 	/** 'YYYY-MM-DD' */
 	date: string;

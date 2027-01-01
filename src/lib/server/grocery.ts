@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { addDays, localDay } from '$lib/dates';
 import { normalizeName } from '$lib/food-sources';
 import { AISLES, buildGroceryList, contributions, finishShopping, manualKey, namesWithoutTerm, type GroceryData, type GroceryTerm } from '$lib/grocery';
@@ -37,7 +37,7 @@ export async function groceryData(from: string, q: Reader = db): Promise<Grocery
 		.from(planEntries)
 		.innerJoin(recipes, eq(recipes.id, planEntries.recipeId))
 		.innerJoin(recipeVersions, eq(recipeVersions.id, recipes.currentVersionId))
-		.where(and(eq(planEntries.shopped, false), gte(planEntries.date, from)))
+		.where(and(isNull(planEntries.batchId), eq(planEntries.shopped, false), gte(planEntries.date, from)))
 		.orderBy(asc(planEntries.date), asc(planEntries.position), asc(planEntries.createdAt));
 
 	return {
@@ -120,7 +120,7 @@ export async function finishShoppingFor({ from, through }: FinishShoppingRequest
 		await tx.execute(sql`LOCK TABLE plan_entries, grocery_manual, grocery_checks, pantry_staples IN SHARE ROW EXCLUSIVE MODE`);
 		const todo = finishShopping(buildGroceryList(await groceryData(from, tx), { from, through }));
 
-		const covered = and(eq(planEntries.shopped, false), gte(planEntries.date, from), through ? lte(planEntries.date, through) : undefined);
+		const covered = and(isNull(planEntries.batchId), eq(planEntries.shopped, false), gte(planEntries.date, from), through ? lte(planEntries.date, through) : undefined);
 		const entries = (await tx.update(planEntries).set({ shopped: true }).where(covered)).count;
 
 		if (todo.delete_manual.length > 0) await tx.delete(groceryManual).where(inArray(groceryManual.id, todo.delete_manual));

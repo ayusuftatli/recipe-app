@@ -15,6 +15,13 @@
       "when": 1798576936045,
       "tag": "0001_cookbook",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798806633499,
+      "tag": "0002_cooking_batches",
+      "breakpoints": true
     }
   ]
 }

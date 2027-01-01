@@ -54,7 +54,15 @@ assistant draft. Offline copies and version 3 JSON backups include this
 personal data. Versions 1 and 2 of the backup format remain readable.
 
 The **meal plan** is a week of days: put a recipe on a day from the week view
-or from the recipe ("Add to plan"), with the servings to cook. The **grocery
+or from the recipe ("Add to plan"), with the servings to cook. For meal prep, choose
+**••• → Cook as a batch** on the cooking day. Set the total servings there.
+Under **Available portions**, choose **Schedule**, a date and a meal. Each
+addition reserves one serving and advances the date. Change or remove the
+meal to adjust the balance across weeks. Only the cooking event adds groceries.
+Daily nutrition counts scheduled meals and excludes cooking events. Expand
+the daily calories for nutrients. Values follow the current recipe version.
+
+The **grocery
 list** is computed from the plan, never stored: every ingredient of every
 planned recipe from today on, scaled to the planned servings and merged by
 name, with the recipes and days each amount comes from. Items typed in by

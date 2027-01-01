@@ -108,12 +108,15 @@ export type SetFoodRequest = z.infer<typeof SetFoodRequest>;
 /** A calendar day, 'YYYY-MM-DD'. */
 export const Day = z.string().refine(isDay, 'Expected a date as YYYY-MM-DD');
 
+export const Meal = z.enum(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
 const PlannedServings = z.number().positive().max(1000).nullable();
 
 /** Body of POST /api/plan: puts a recipe on a day. Without `servings`, the recipe as written. */
 export const AddPlanEntryRequest = z.object({
 	date: Day,
 	recipe_id: z.string().min(1),
+	batch_id: z.string().min(1).optional(),
+	meal: Meal.optional(),
 	servings: PlannedServings.optional()
 });
 export type AddPlanEntryRequest = z.infer<typeof AddPlanEntryRequest>;
@@ -123,8 +126,8 @@ export type AddPlanEntryRequest = z.infer<typeof AddPlanEntryRequest>;
  * is cooked, or says whether its ingredients have been bought.
  */
 export const PatchPlanEntryRequest = z
-	.object({ date: Day.optional(), servings: PlannedServings.optional(), shopped: z.boolean().optional() })
-	.refine((p) => p.date !== undefined || p.servings !== undefined || p.shopped !== undefined, 'Nothing to change');
+	.object({ date: Day.optional(), servings: PlannedServings.optional(), shopped: z.boolean().optional(), is_batch: z.boolean().optional(), meal: Meal.optional() })
+	.refine((p) => Object.keys(p).length > 0, 'Nothing to change');
 export type PatchPlanEntryRequest = z.infer<typeof PatchPlanEntryRequest>;
 
 const ItemKey = z.string().min(1).max(300);

@@ -154,7 +154,7 @@
 							{@const servings = entry.servings ?? entry.recipe_servings}
 							<li>
 								{#if saved.has(entry.recipe_id)}<a href="#{entry.recipe_id}">{entry.title}</a>{:else}<span>{entry.title}</span>{/if}
-								<span class="muted">{servings === null ? 'as written' : `${formatQty(servings)} ${servings === 1 ? 'serving' : 'servings'}`}</span>
+								<span class="muted">{entry.is_batch ? 'Cook batch · ' : entry.batch_id ? (entry.meal ?? 'Meal') + ' from batch · ' : ''}{servings === null ? 'as written' : `${formatQty(servings)} ${servings === 1 ? 'serving' : 'servings'}`}</span>
 							</li>
 						{/each}
 					</ul>

@@ -1,4 +1,4 @@
-import { pgTable, jsonb, primaryKey, text, integer, doublePrecision, boolean, unique, index } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, pgTable, jsonb, primaryKey, text, integer, doublePrecision, boolean, unique, index } from 'drizzle-orm/pg-core';
 
 export const recipes = pgTable('recipes', {
 	id: text('id').primaryKey(),
@@ -65,10 +65,13 @@ export const planEntries = pgTable(
 		/** null: the recipe as written. */
 		servings: doublePrecision('servings'),
 		position: integer('position').notNull(),
+		isBatch: boolean('is_batch').notNull().default(false),
+		batchId: text('batch_id').references((): AnyPgColumn => planEntries.id),
+		meal: text('meal', { enum: ['Breakfast', 'Lunch', 'Dinner', 'Snack'] }),
 		shopped: boolean('shopped').notNull().default(false),
 		createdAt: text('created_at').notNull()
 	},
-	(t) => [index('plan_entries_date_idx').on(t.date)]
+	(t) => [index('plan_entries_date_idx').on(t.date), index('plan_batch_idx').on(t.batchId)]
 );
 
 // ---- Grocery list (spec 4.11). The list is computed from the plan; these hold only what cannot be derived. ----

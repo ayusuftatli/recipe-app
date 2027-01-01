@@ -1,5 +1,5 @@
 import type { Ingredient, Nutrients } from './schema';
-import type { Food } from './types';
+import type { Food, PlanEntry } from './types';
 import { totalGrams } from './scaling';
 
 /**
@@ -101,4 +101,23 @@ export function formatNutrient(key: NutrientKey, value: number | undefined): str
 	if (value === undefined) return '–';
 	if (key === 'kcal' || value >= 100) return String(Math.round(value));
 	return String(Math.round(value * 10) / 10);
+}
+
+/** Scheduled portions count on the day they are eaten. Cooking alone contributes nothing. */
+export function dailyNutrition(entries: readonly Pick<PlanEntry, 'is_batch' | 'servings' | 'recipe_servings' | 'perServing' | 'partial'>[]) {
+	let totals: Nutrients | null = null;
+	let partial = false;
+	for (const entry of entries) {
+		if (entry.is_batch) continue;
+		const portions = entry.servings ?? entry.recipe_servings;
+		if (!entry.perServing || !portions) {
+			partial = true;
+			continue;
+		}
+		if (entry.partial) partial = true;
+		const meal = scale(entry.perServing, portions);
+		if (totals) add(totals, meal);
+		else totals = meal;
+	}
+	return { totals, partial };
 }

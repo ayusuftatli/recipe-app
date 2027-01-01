@@ -46,10 +46,21 @@ describe('ExportFile', () => {
 		expect(ExportFile.safeParse(file()).success).toBe(true);
 		expect(ExportFile.safeParse(JSON.parse(JSON.stringify(file()))).success).toBe(true);
 	});
+	it('checks batch links, dates and capacity even when meals precede the batch in the file', () => {
+		const data = ExportFile.parse(file());
+		const cook = { ...data.plan[0]!, is_batch: true };
+		const lunch = { ...cook, id: 'lunch', is_batch: false, batch_id: cook.id, servings: 1 };
+		data.plan = [lunch, cook];
+		expect(checkExport(data)).toEqual([]);
+		for (const change of [{ servings: 5 }, { date: '2026-01-04' }, { recipe_id: 'r2' }, { batch_id: 'missing' }]) {
+			data.plan = [{ ...lunch, ...change }, cook];
+			expect(checkExport(data)).toHaveLength(1);
+		}
+	});
 	it('rejects other files and broken rows', () => {
 		expect(ExportFile.safeParse({}).success).toBe(false);
 		expect(ExportFile.safeParse({ ...file(), format: 'something-else' }).success).toBe(false);
-		expect(ExportFile.safeParse({ ...file(), version: 4 }).success).toBe(false);
+		expect(ExportFile.safeParse({ ...file(), version: 5 }).success).toBe(false);
 		const badDay = file();
 		badDay.plan[0]!.date = '2026-02-30';
 		expect(ExportFile.safeParse(badDay).success).toBe(false);

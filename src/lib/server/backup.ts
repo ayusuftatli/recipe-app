@@ -52,6 +52,7 @@ export async function exportAll(): Promise<ExportFile> {
 				recipe_id: e.recipeId,
 				servings: e.servings,
 				position: e.position,
+				is_batch: e.isBatch, batch_id: e.batchId, meal: e.meal,
 				shopped: e.shopped,
 				created_at: e.createdAt
 			})),
@@ -140,9 +141,10 @@ export async function importAll(data: ExportFile, replace: boolean): Promise<Imp
 					createdAt: v.created_at
 				});
 		}
-		for (const e of data.plan) {
+		for (const e of [...data.plan].sort((a, b) => Number(!!a.batch_id) - Number(!!b.batch_id))) {
 			await tx.insert(planEntries)
-				.values({ id: e.id, date: e.date, recipeId: e.recipe_id, servings: e.servings, position: e.position, shopped: e.shopped, createdAt: e.created_at });
+				.values({ id: e.id, date: e.date, recipeId: e.recipe_id, servings: e.servings, position: e.position,
+					isBatch: e.is_batch, batchId: e.batch_id, meal: e.meal, shopped: e.shopped, createdAt: e.created_at });
 		}
 		for (const m of data.grocery_manual) {
 			await tx.insert(groceryManual).values({ id: m.id, name: m.name, createdAt: m.created_at });

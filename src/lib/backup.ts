@@ -1,6 +1,7 @@
+import { batchProblem } from './batches';
 import { ChapterSchema } from './filters';
 import { z } from 'zod';
-import { Day, Ingredient, Nutrients, Step, Tags } from './schema';
+import { Day, Meal, Ingredient, Nutrients, Step, Tags } from './schema';
 
 /**
  * The JSON backup (spec 4.9): every recipe, every version, every food, the
@@ -11,8 +12,8 @@ import { Day, Ingredient, Nutrients, Step, Tags } from './schema';
  */
 
 export const EXPORT_FORMAT = 'recipe-box-export';
-/** 3 adds recipe metadata and chapters. Both older formats remain readable. */
-export const EXPORT_VERSION = 3;
+/** 4 links scheduled meals to cooking batches. Older formats remain readable. */
+export const EXPORT_VERSION = 4;
 
 const Id = z.string().min(1);
 const Timestamp = z.string().min(1);
@@ -61,6 +62,9 @@ export const ExportedPlanEntry = z.object({
 	recipe_id: Id,
 	servings: z.number().nullable(),
 	position: z.number().int(),
+	is_batch: z.boolean().optional(),
+	batch_id: Id.nullish(),
+	meal: Meal.nullish(),
 	shopped: z.boolean(),
 	created_at: Timestamp
 });
@@ -80,7 +84,7 @@ export const ExportedTerm = z.object({
 
 export const ExportFile = z.object({
 	format: z.literal(EXPORT_FORMAT),
-	version: z.union([z.literal(1), z.literal(2), z.literal(EXPORT_VERSION)]),
+	version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(EXPORT_VERSION)]),
 	exported_at: Timestamp,
 	chapters: ChapterSchema.array().optional(),
 	recipes: z.array(ExportedRecipe),
@@ -132,6 +136,8 @@ export function checkExport(data: ExportFile): string[] {
 		if (owner === undefined) problems.push(`Recipe ${r.id} points at a current version that is not in the file`);
 		else if (owner !== r.id) problems.push(`Recipe ${r.id} points at a version of another recipe`);
 	}
+	const problem = batchProblem(data.plan);
+	if (problem) problems.push(problem);
 	for (const e of data.plan) {
 		if (!recipeIds.has(e.recipe_id)) problems.push(`Plan entry ${e.id} is for a recipe that is not in the file`);
 	}

@@ -91,9 +91,53 @@ test.skipIf(!process.env.TEST_POSTGRES_URL)('SQLite cutover, restart, concurrent
 			await db.insert(members).values({ chapter: 'm', recipe: mealId });
 			const { exportAll, importAll } = await import('../backup');
 			const { ExportFile } = await import('../../backup');
+			const { addPlanEntry, patchPlanEntry, removePlanEntry, listBatches, listPlan } = await import('../plan');
+			const { groceryData } = await import('../grocery');
+			const { dailyNutrition } = await import('../../nutrition');
+			const vegetables = await Promise.all(['Broccoli', 'Cauliflower', 'Spinach'].map(async name => ({
+				...ingredients[0]!, id: name, name, grams: 100, qty: 100,
+				food_id: await saveFood({ name, source: 'manual', source_id: null,
+					nutrients: { kcal: 30, fat_g: 0, carbs_g: 5, protein_g: 2 } })
+			})));
+			const recipe_id = await createRecipe({
+				...meal, title: 'Broccoli, cauliflower and spinach soup', servings: 2, ingredients: vegetables
+			}, []);
+			const sunday = '2027-01-03';
+			const batch_id = (await addPlanEntry({ date: sunday, recipe_id, servings: 8 }))!;
+			await patchPlanEntry(batch_id, { is_batch: true });
+			expect(dailyNutrition(await listPlan(sunday, sunday))).toEqual({ totals: null, partial: false });
+			const lunch = { recipe_id, batch_id, meal: 'Lunch' as const, servings: 1 };
+			const dates = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'];
+			for (const date of dates) {
+				await addPlanEntry({ ...lunch, date });
+				const entries = await listPlan(date, date);
+				expect(entries).toMatchObject([{ ...lunch }]);
+				expect(dailyNutrition(entries).totals?.kcal).toBe(45);
+			}
+			expect(await listBatches()).toMatchObject([{ remaining: 4 }]);
+			expect((await groceryData(sunday)).contributions).toMatchObject([{ grams: 400 }, { grams: 400 }, { grams: 400 }]);
+			expect((await groceryData(dates[0]!)).contributions).toEqual([]);
+			await expect(addPlanEntry({ ...lunch, date: '2027-01-02' })).rejects.toMatchObject({ status: 409 });
+			await expect(patchPlanEntry(batch_id, { servings: 3 })).rejects.toMatchObject({ status: 409 });
+			await expect(patchPlanEntry(batch_id, { date: '2027-01-05' })).rejects.toMatchObject({ status: 409 });
+			await expect(removePlanEntry(batch_id)).rejects.toMatchObject({ status: 409 });
 			const backup = ExportFile.parse(JSON.parse(JSON.stringify(await exportAll())));
 			expect(backup.chapters).toMatchObject([{ id: 's', rules: { stars: 4 } }, { id: 'm', members: [mealId] }]);
 			await importAll(backup, true);
+			expect(await listBatches()).toMatchObject([{ remaining: 4 }]);
+			const attempts = await Promise.allSettled([1, 2].map(() =>
+				addPlanEntry({ ...lunch, date: '2027-01-11', servings: 4 })
+			));
+			expect(attempts.filter(a => a.status === 'fulfilled')).toHaveLength(1);
+			expect(await listBatches()).toMatchObject([{ remaining: 0 }]);
+			const [extra] = await listPlan('2027-01-11', '2027-01-11');
+			await patchPlanEntry(extra!.id, { servings: 2 });
+			expect(await listBatches()).toMatchObject([{ remaining: 2 }]);
+			await removePlanEntry(extra!.id);
+			expect(await listBatches()).toMatchObject([{ remaining: 4 }]);
+			await patchPlanEntry(batch_id, { shopped: true });
+			expect((await groceryData(sunday)).contributions).toEqual([]);
+			await patchRecipe(recipe_id, { archived: true });
 			expect((await exportAll()).chapters).toEqual(backup.chapters);
 			expect(await getRecipe(mealId)).toMatchObject({ rating: 5, cookingNotes: 'Less salt', totalMinutes: 21 });
 			await patchRecipe(mealId, { rating: null });

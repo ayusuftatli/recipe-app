@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeNutrition, formatNutrient } from './nutrition';
+import { dailyNutrition, computeNutrition, formatNutrient } from './nutrition';
 import type { Ingredient, Nutrients } from './schema';
 
 function ing(id: string, grams: number | null, over: Partial<Ingredient> = {}): Ingredient {
@@ -112,4 +112,19 @@ describe('formatNutrient', () => {
 		expect(formatNutrient('salt_g', 0.03)).toBe('0');
 		expect(formatNutrient('fiber_g', undefined)).toBe('–');
 	});
+});
+
+it('counts scheduled meals, omits cooking, and flags incomplete daily totals', () => {
+	const meal = { recipe_servings: 2, servings: null, perServing: foods.flour! };
+	const day = dailyNutrition([
+		{ ...meal, is_batch: true, servings: 8 },
+		meal,
+		{ ...meal, servings: 0.5, perServing: foods.sugar! },
+		{ ...meal, perServing: null }
+	]);
+	expect(day.partial).toBe(true);
+	expect(day.totals).toMatchObject({ kcal: 921.5, fiber_g: 5.4, sugar_g: 50 });
+	expect(meal.perServing.kcal).toBe(364);
+	expect(dailyNutrition([{ ...meal, partial: true }]).partial).toBe(true);
+	expect(dailyNutrition([{ ...meal, recipe_servings: null }])).toEqual({ totals: null, partial: true });
 });
