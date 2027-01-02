@@ -1,13 +1,10 @@
 <script lang="ts">
-	import Filters from '$lib/components/Filters.svelte';
-	import CardMeta from '$lib/components/CardMeta.svelte';
 	import type { Selection } from '$lib/filters';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { onMount } from 'svelte';
 	import { refreshAfterNavigation } from '$lib/refresh';
 	import Icon from '$lib/components/Icon.svelte';
 	import RecipePicker from '$lib/components/RecipePicker.svelte';
-	import RecipeThumb from '$lib/components/RecipeThumb.svelte';
 	import ServingsStepper from '$lib/components/ServingsStepper.svelte';
 	import { addDays, formatDay, formatWeek, localDay, weekDays, weekStart } from '$lib/dates';
 
@@ -97,32 +94,17 @@
 	}
 
 	const desktop = new MediaQuery('(min-width: 1024px)');
-	let includeSauces = $state(false);
-	let library = $state<RecipeSummary[]>([]);
-	let selected = $state<RecipeSummary | null>(null);
-	let dragged = $state<PlanEntry | RecipeSummary | null>(null);
+	let dragged = $state<PlanEntry | null>(null);
 	let over = $state('');
 
 	$effect(() => {
-		if (!desktop.current) {
-			selected = null;
-			options = null;
-		}
-	});
-	onMount(() => {
-		const controller = new AbortController();
-		fetch('/api/recipes', { signal: controller.signal })
-			.then(async (res) => {
-				if (res.ok) library = await res.json();
-			})
-			.catch(() => { /* The per-day picker remains available. */ });
-		return () => controller.abort();
+		if (!desktop.current) options = null;
 	});
 
-	function drag(event: DragEvent, item: PlanEntry | RecipeSummary) {
+	function drag(event: DragEvent, item: PlanEntry) {
 		if (busy || !event.dataTransfer) return event.preventDefault();
 		dragged = item;
-		event.dataTransfer.effectAllowed = 'date' in item ? 'move' : 'copy';
+		event.dataTransfer.effectAllowed = 'move';
 		event.dataTransfer.setData('text/plain', item.title);
 	}
 
@@ -131,16 +113,11 @@
 		over = '';
 	}
 
-	async function place(day: string, item: PlanEntry | RecipeSummary | null) {
+	function drop(day: string) {
+		const entry = dragged;
 		clearDrag();
-		if (busy) return;
-		if (!item) {
-			error = '';
-			addingTo = day;
-		} else if ('date' in item) {
-			if (item.date !== day) await send(`/api/plan/${item.id}`, 'PATCH', { date: day });
-		} else if (await send('/api/plan', 'POST', { date: day, recipe_id: item.id })) {
-			selected = null;
+		if (entry && !busy && entry.date !== day) {
+			void send(`/api/plan/${entry.id}`, 'PATCH', { date: day });
 		}
 	}
 </script>
@@ -150,7 +127,7 @@
 <svelte:head><title>Meal plan · Recipe Box</title></svelte:head>
 
 {#snippet addButton(day: string)}
-	<button type="button" class="btn small add" disabled={busy} onclick={() => place(day, selected)} aria-label="Add a recipe to {formatDay(day, 'long')}">
+	<button type="button" class="btn small add" disabled={busy} aria-haspopup="dialog" onclick={() => { error = ''; addingTo = day; }} aria-label="Add a recipe to {formatDay(day, 'long')}">
 		<Icon name="plus" size={18} /> Add
 	</button>
 {/snippet}
@@ -196,7 +173,7 @@
 				ondrop={(e) => {
 					if (!dragged) return;
 					e.preventDefault();
-					void place(day, dragged);
+					drop(day);
 				}}
 				class:today={day === today} class:past={today !== null && day < today}
 			>
@@ -283,33 +260,6 @@
 	</ul>
 {/if}
 
-{#if desktop.current && library.length}
-	<h2>Choose a recipe</h2>
-	<p class="muted" aria-live="polite">
-		{selected ? `Select Add on a day for ${selected.title}.` : 'Drag a recipe onto a day, or select it and choose Add.'}
-	</p>
-	{#if library.some((r) => r.tags.includes('sauce'))}
-		<button class="chip" class:active={includeSauces} aria-pressed={includeSauces}
-			onclick={() => { includeSauces = !includeSauces; if (selected?.tags.includes('sauce')) selected = null; }}>Include sauces</button>
-	{/if}
-{/if}
-<div class="recipe-options">
-	<Filters persistent rows={library} chapters={data.chapters} value={selection} change={s => { selection = s; selected = null; }} hideSauces={!includeSauces}>
-		{#snippet children(rows)}
-			<div class="library">
-				{#each rows as recipe (recipe.id)}
-					<button type="button" disabled={busy} draggable={!busy} aria-pressed={selected?.id === recipe.id}
-						ondragstart={(e) => drag(e, recipe)} ondragend={clearDrag}
-						onclick={() => (selected = selected?.id === recipe.id ? null : recipe)}>
-						<RecipeThumb title={recipe.title} photo={recipe.photo_path} />
-						<span>{recipe.title}<CardMeta {recipe} /></span>
-					</button>
-				{/each}
-			</div>
-		{/snippet}
-	</Filters>
-</div>
-
 {#if addingTo}
 	<RecipePicker chapters={data.chapters} bind:selection title="Add to {formatDay(addingTo, 'long')}" onPick={add} onClose={() => (addingTo = null)} {busy} {error} />
 {/if}
@@ -320,9 +270,6 @@
 	.nutrition summary { cursor: pointer; color: var(--accent); }
 	.nutrition div { display: flex; justify-content: space-between; gap: 4px; }
 
-	@media (width < 1024px) {
-		.recipe-options { display: none; }
-	}
 	.week {
 		display: flex;
 		align-items: center;
@@ -572,22 +519,5 @@
 			.controls :global(.stepper .round) { width: 24px; }
 			.controls :global(.stepper .servings) { font-size: .72rem; text-wrap: balance; }
 		}
-		.library { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
-		.library button {
-			display: flex;
-			align-items: center;
-			gap: 12px;
-			padding: 10px;
-			font: normal 18px Georgia, serif;
-			text-align: left;
-			overflow-wrap: anywhere;
-			background: var(--surface);
-			border: 1px solid var(--border);
-			border-radius: 12px;
-			cursor: grab;
-		}
-		.library button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); }
-		.library button:hover { border-color: var(--accent); }
-		.library :global(.thumb) { pointer-events: none; }
 	}
 </style>

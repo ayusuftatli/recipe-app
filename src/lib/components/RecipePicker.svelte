@@ -6,7 +6,7 @@
 	import type { RecipeSummary } from '$lib/types';
 	import Icon from './Icon.svelte';
 	import RecipeThumb from './RecipeThumb.svelte';
-	import Sheet from './Sheet.svelte';
+	let dialog: HTMLDialogElement;
 
 	let {
 		chapters, selection = $bindable({}), title,
@@ -50,12 +50,23 @@
 	}
 
 	onMount(() => {
+		const modal = dialog;
+		modal.showModal();
 		void search();
-		return () => clearTimeout(timer);
+		return () => {
+			clearTimeout(timer);
+			modal.close();
+		};
 	});
 </script>
 
-<Sheet {title} {onClose}>
+<dialog bind:this={dialog} aria-labelledby="picker-title" closedby="any" onclose={onClose}>
+	<header>
+		<h2 id="picker-title">{title}</h2>
+		<button type="button" class="icon-btn" aria-label="Close" onclick={() => dialog.close()}>
+			<Icon name="close" size={22} />
+		</button>
+	</header>
 	<Filters picker rows={recipes} {chapters} value={selection} change={s => selection = s} hideSauces={!includeSauces && !q.trim()}>
 		{#snippet toolbar()}
 			<div class="search toolbar">
@@ -93,12 +104,34 @@
 			{/if}
 		{/snippet}
 	</Filters>
-</Sheet>
+</dialog>
 
 <style>
+	:global(body:has(#picker-title)) { overflow: hidden; }
+	dialog {
+		width: min(600px, calc(100% - 24px));
+		max-height: 82dvh;
+		margin: auto;
+		padding: 0 18px 12px;
+		border: 1px solid var(--border);
+		border-radius: 18px;
+		color: var(--text);
+		background: var(--surface);
+		box-shadow: var(--shadow);
+	}
+	dialog::backdrop { background: rgb(15 33 28 / .4); }
+	dialog[open] { display: flex; flex-direction: column; }
+	header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 10px 0;
+	}
+	h2 { margin: 0; font: 1.4rem Georgia, serif; }
+	dialog :global(.results) { overflow-y: auto; overscroll-behavior: contain; }
 	.search {
 		position: relative;
-		margin-bottom: 8px;
 	}
 	.search :global(.icon) {
 		position: absolute;
@@ -130,6 +163,8 @@
 		text-align: left;
 		cursor: pointer;
 	}
+	li button:hover { background: var(--accent-soft); }
+	li button:focus-visible { outline-offset: -2px; }
 	li button:disabled {
 		opacity: 0.5;
 		cursor: default;
