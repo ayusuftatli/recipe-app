@@ -7,7 +7,7 @@ export default defineBackground(() => {
 		await browser.contextMenus.removeAll();
 		for (const context of ['link', 'selection'] as const) {
 			browser.contextMenus.create({
-				id: context, contexts: [context], title: context === 'link' ? 'Save link to Recipe Box' : 'Save selection to Recipe Box',
+				id: context, contexts: [context], title: context === 'link' ? 'Save link to Stirby' : 'Save selection to Stirby',
 				documentUrlPatterns: ['http://*/*', 'https://*/*'],
 				...(context === 'link' && { targetUrlPatterns: ['http://*/*', 'https://*/*'] })
 			});
@@ -33,12 +33,12 @@ export default defineBackground(() => {
 				await status(tabId, '!', 'Connect your cookbook, then click again.', '#a05a00');
 				return;
 			}
-			await status(tabId, '…', 'Saving to Recipe Box…', '#465661');
+			await status(tabId, '…', 'Saving to Stirby…', '#465661');
 			const result = await save(origin, await capture());
 			await status(tabId, result.duplicate ? '=' : '✓',
-				(result.duplicate ? 'Already in Recipe Box • ' : 'Saved • ') + result.title, '#246338');
+				(result.duplicate ? 'Already in Stirby • ' : 'Saved • ') + result.title, '#246338');
 		} catch (e) {
-			const message = e instanceof Error && !(e instanceof TypeError) ? e.message : 'Check your connection and Recipe Box address.';
+			const message = e instanceof Error && !(e instanceof TypeError) ? e.message : 'Check your connection and Stirby address.';
 			await status(tabId, '!', message, '#ab3024');
 		} finally {
 			busy.delete(tabId);

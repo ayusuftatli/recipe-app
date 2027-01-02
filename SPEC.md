@@ -1,4 +1,4 @@
-# Recipe Box — Project Spec
+# Stirby — Project Spec
 
 A lightweight, single-user recipe app for web and Android (installable PWA).
 Recipes are versioned, parsed by an LLM, scalable by weight, and have

@@ -124,7 +124,7 @@
 
 <svelte:window onpointerdown={dismiss} onfocusin={dismiss} onkeydown={escape} />
 
-<svelte:head><title>Meal plan · Recipe Box</title></svelte:head>
+<svelte:head><title>Meal plan · Stirby</title></svelte:head>
 
 {#snippet addButton(day: string)}
 	<button type="button" class="btn small add" disabled={busy} aria-haspopup="dialog" onclick={() => { error = ''; addingTo = day; }} aria-label="Add a recipe to {formatDay(day, 'long')}">

@@ -18,7 +18,7 @@
 	let expanded = $state<string>();
 	const recipes = $derived([...data.recipes].sort((a,b) => a.title.localeCompare(b.title)));
 </script>
-<svelte:head><title>Chapters · Recipe Box</title></svelte:head>
+<svelte:head><title>Chapters · Stirby</title></svelte:head>
 <div class="eyebrow">My cookbook</div>
 <h1>{creating ? smart ? 'Save as chapter' : 'New chapter' : 'Chapters'}</h1>
 {#if form?.message}<p class="error" role="alert">{form.message}</p>{/if}

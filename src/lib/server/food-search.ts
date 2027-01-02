@@ -37,7 +37,7 @@ async function searchOff(query: string): Promise<FoodCandidate[]> {
 	url.searchParams.set('q', query);
 	url.searchParams.set('page_size', String(MAX_CANDIDATES * 2));
 	url.searchParams.set('fields', 'code,product_name,brands,nutriments');
-	return parseOffSearch(await getJson(url, { 'user-agent': 'RecipeBox/1.0 (personal recipe app)' }));
+	return parseOffSearch(await getJson(url, { 'user-agent': 'Stirby/1.0 (personal recipe app)' }));
 }
 
 /** Top candidates for a query: USDA first, Open Food Facts when USDA has nothing usable. */

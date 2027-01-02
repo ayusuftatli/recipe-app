@@ -101,7 +101,7 @@
 {#if path !== '/login'}
 	{#if !offlinePage}
 		<div class="pantry" class:secondary={!!sub}>
-			<a href="/" class="wordmark"><Icon name="book" size={24} /> Recipe Box</a>
+			<a href="/" class="wordmark"><img src="/icon-192.png" width="36" height="36" alt="" /> Stirby</a>
 			<nav aria-label="Main">
 				{#each TABS as tab}
 					{@const active = selectedPath === tab.href || (tab.href === '/' && selectedPath.startsWith('/recipes/') && selectedPath !== addRecipe.href)}
@@ -144,7 +144,7 @@
 				<span class="where">{sub.label}</span>
 			{:else}
 				<!-- Offline, the views live in the hash of one page: an empty hash is its recipe list. -->
-				<a class="brand" href={offlinePage ? '#' : '/'}><Icon name="book" size={23} /> Recipe Box</a>
+				<a class="brand" href={offlinePage ? '#' : '/'}><img src="/icon-192.png" width="36" height="36" alt="" /> Stirby</a>
 			{/if}
 			{#if !offlinePage}
 				<nav>
@@ -194,7 +194,11 @@
 		font-size: 0.9rem;
 		text-align: center;
 	}
+	.wordmark img, .brand img { border-radius: 28%; }
 	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
 		padding-left: 8px;
 		font-weight: 700;
 		font-size: 1.2rem;
@@ -305,11 +309,12 @@
 	}
 	@media (width < 560px) {
 		.pantry nav > a { flex-direction: column; font-size: .73rem; gap: 3px; padding: 5px 0; }
+		.wordmark img { width: 30px; height: 30px; }
 		.pantry .wordmark { font-size: 21px; gap: 5px; }
 	}
 	@media (width < 390px) {
 		.pantry { padding-inline: 8px; }
-		.wordmark :global(svg), .filter-toggle :global(svg) { display: none; }
+		.filter-toggle :global(svg) { display: none; }
 		.actions a, .actions button { padding-inline: 7px; }
 	}
 </style>

@@ -7,7 +7,7 @@ export const GET: RequestHandler = async () => {
 	return new Response(JSON.stringify(data, null, '\t'), {
 		headers: {
 			'content-type': 'application/json',
-			'content-disposition': `attachment; filename="recipe-box-${data.exported_at.slice(0, 10)}.json"`,
+			'content-disposition': `attachment; filename="stirby-${data.exported_at.slice(0, 10)}.json"`,
 			'cache-control': 'no-store'
 		}
 	});

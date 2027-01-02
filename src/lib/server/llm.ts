@@ -96,7 +96,7 @@ function openRouterComplete(format: ResponseFormat): Complete {
 		try {
 			res = await fetch(`${base}/chat/completions`, {
 				method: 'POST',
-				headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', 'x-title': 'Recipe Box' },
+				headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', 'x-title': 'Stirby' },
 				body: JSON.stringify({
 					model,
 					messages,

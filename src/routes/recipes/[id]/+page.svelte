@@ -35,7 +35,7 @@
 	}
 </script>
 
-<svelte:head><title>{recipe.current.title} · Recipe Box</title></svelte:head>
+<svelte:head><title>{recipe.current.title} · Stirby</title></svelte:head>
 
 {#if data.collection}
 	<RecipeBrowser collection={data.collection} selected={recipe.id} />

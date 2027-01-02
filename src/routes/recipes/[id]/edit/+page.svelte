@@ -7,7 +7,7 @@
 	let editor = $state<ReturnType<typeof RecipeEditor>>();
 </script>
 
-<svelte:head><title>Edit {data.recipe.current.title} · Recipe Box</title></svelte:head>
+<svelte:head><title>Edit {data.recipe.current.title} · Stirby</title></svelte:head>
 
 {#key data.recipe.current.id}
 	<RecipeEditor

@@ -39,11 +39,11 @@
 </script>
 
 <main>
-	<header><img src="/icon.png" width="36" height="36" alt="" /> Recipe Box</header>
+	<header><img src="/icon.png" width="36" height="36" alt="" /> Stirby</header>
 	<h1>One-click saving</h1>
 	<p>Click the toolbar icon to send the recipe or highlighted text to your cookbook and its assistant. Recipes save immediately.</p>
 	<form onsubmit={configure}>
-		<label for="site">Recipe Box address</label>
+		<label for="site">Stirby address</label>
 		<input id="site" type="url" required bind:value={address} placeholder="https://recipes.example.com" />
 		<button disabled={busy}>Connect cookbook</button>
 	</form>
@@ -57,6 +57,7 @@
 <style>
 	:global(body) { margin: 0; background:#f7f6f2; color:#1f2420; font:15px/1.5 system-ui }
 	main { max-width:440px; padding:24px; margin:auto }
+	header img { border-radius:28% }
 	header { display:flex; align-items:center; gap:10px; font-size:18px; font-weight:650 }
 	h1 { font: bold 28px Georgia,serif; margin:24px 0 12px }
 	p,footer { color:#59625b }

@@ -1,4 +1,4 @@
-# Recipe Box
+# Stirby
 
 Single-user recipe app (SvelteKit + PostgreSQL). See [SPEC.md](SPEC.md) for the
 full spec and milestones.
@@ -177,10 +177,10 @@ or deploy it before testing against a hosted cookbook.
 
 1. Run `npm run zip:extension`. In Firefox 140 or newer open
    `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**
-   and select `extension/.output/recipe-box-0.2.0-firefox.zip`.
+   and select `extension/.output/stirby-0.2.0-firefox.zip`.
    [Temporary installs](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/)
    last until Firefox restarts. Permanent distribution requires signing.
-2. Sign in to Recipe Box in Firefox. Pin the extension and click its icon.
+2. Sign in to Stirby in Firefox. Pin the extension and click its icon.
    Enter your HTTPS cookbook address (or `http://localhost:5173` for development),
    choose **Connect cookbook** and allow Firefox access to that site. You can
    change the address later in the extension preferences.
@@ -193,7 +193,7 @@ or deploy it before testing against a hosted cookbook.
 
 Only the cookbook address is saved in extension storage. Each click sends
 the source, URL and any image link directly to the authenticated `/api/clip`
-endpoint. Recipe Box uses its configured assistant and saves complete results
+endpoint. Stirby uses its configured assistant and saves complete results
 immediately. Avoid clipping private text or URLs that contain secrets.
 If your session expires, sign in again and retry the clip.
 

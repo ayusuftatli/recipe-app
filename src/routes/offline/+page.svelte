@@ -109,7 +109,7 @@
 	});
 </script>
 
-<svelte:head><title>{recipe ? `${recipe.current.title} · ` : ''}Recipe Box (offline)</title></svelte:head>
+<svelte:head><title>{recipe ? `${recipe.current.title} · ` : ''}Stirby (offline)</title></svelte:head>
 
 {#if status === 'ready' && view !== 'recipe'}
 	<TabBar

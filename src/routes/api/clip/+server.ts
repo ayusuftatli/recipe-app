@@ -50,7 +50,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	// Require a non-simple request in addition to the session checked by hooks.server.
 	if (request.headers.get('x-recipe-box-clip') !== '1' ||
 		request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') {
-		error(415, 'Expected a JSON request from Recipe Box Clipper.');
+		error(415, 'Expected a JSON request from Stirby Clipper.');
 	}
 	const capture = await readBody(request, Capture);
 	const running = pending.get(capture.url);

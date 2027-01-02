@@ -120,7 +120,7 @@
 	}
 </script>
 
-<svelte:head><title>Groceries · Recipe Box</title></svelte:head>
+<svelte:head><title>Groceries · Stirby</title></svelte:head>
 
 <h1 class="sr-only">Grocery list</h1>
 

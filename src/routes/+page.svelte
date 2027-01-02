@@ -41,7 +41,7 @@
 	}
 </script>
 
-<svelte:head><title>Recipe Box</title></svelte:head>
+<svelte:head><title>Stirby</title></svelte:head>
 
 <div class="collection">
 	<div class="eyebrow">My cookbook</div>

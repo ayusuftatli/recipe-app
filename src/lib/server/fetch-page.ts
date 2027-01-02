@@ -43,7 +43,7 @@ async function fetchPublic(url: URL, accept: string): Promise<Response> {
 		let res: Response;
 		try {
 			res = await fetch(url, {
-				headers: { 'user-agent': 'Mozilla/5.0 (compatible; RecipeBox/1.0)', accept },
+				headers: { 'user-agent': 'Mozilla/5.0 (compatible; Stirby/1.0)', accept },
 				redirect: 'manual',
 				signal: AbortSignal.timeout(20_000)
 			});

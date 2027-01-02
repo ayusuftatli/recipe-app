@@ -16,7 +16,7 @@ export const GET: RequestHandler = async () => {
 	return new Response(new Uint8Array(stdout), {
 		headers: {
 			'content-type': 'application/octet-stream',
-			'content-disposition': `attachment; filename="recipe-box-${new Date().toISOString().slice(0, 10)}.dump"`,
+			'content-disposition': `attachment; filename="stirby-${new Date().toISOString().slice(0, 10)}.dump"`,
 			'content-length': String(stdout.length),
 			'cache-control': 'no-store'
 		}

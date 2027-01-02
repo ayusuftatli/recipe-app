@@ -57,7 +57,7 @@
 	}
 </script>
 
-<svelte:head><title>Settings · Recipe Box</title></svelte:head>
+<svelte:head><title>Settings · Stirby</title></svelte:head>
 
 <h1 class="sr-only">Settings</h1>
 

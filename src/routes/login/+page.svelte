@@ -10,10 +10,10 @@
 	onMount(() => { capture = takeClip(); });
 </script>
 
-<svelte:head><title>Log in · Recipe Box</title></svelte:head>
+<svelte:head><title>Log in · Stirby</title></svelte:head>
 
 <div class="login">
-	<h1>Recipe Box</h1>
+	<h1><img src="/icon-192.png" width="64" height="64" alt="" /> Stirby</h1>
 	<form
 		method="POST"
 		use:enhance={() => {
@@ -40,6 +40,8 @@
 		max-width: 340px;
 		margin: 20vh auto 0;
 	}
+	h1 { display: flex; align-items: center; gap: 14px; font: bold italic 42px Georgia, serif; letter-spacing: -1px; }
+	h1 img { border-radius: 28%; }
 	form {
 		display: grid;
 		gap: 10px;

@@ -55,7 +55,7 @@
 	}
 </script>
 
-<svelte:head><title>New recipe · Recipe Box</title></svelte:head>
+<svelte:head><title>New recipe · Stirby</title></svelte:head>
 
 <h1>Add a recipe</h1>
 

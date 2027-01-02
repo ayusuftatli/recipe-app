@@ -15,7 +15,7 @@ function tab(overrides = {}, blocked = false) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('Recipe Box Clipper', () => {
+describe('Stirby Clipper', () => {
 	it('captures a structured recipe and resolves its image', async () => {
 		tab();
 		const result = await inspectTab({ id: 7, url });
