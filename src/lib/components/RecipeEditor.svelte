@@ -71,13 +71,55 @@
 	let changeNote = $state('');
 	let photoFile = $state<File | null>(untrack(() => initialPhoto));
 	let removePhoto = $state(false);
-	let importPreview = $state<string>();
+	let photoPreview = $state<string>();
+	let generatedPhoto = $state<File | null>(null);
+	let previousPhoto: File | null = null;
+	let generatingPhoto = $state(false);
+	let photoError = $state('');
+	let photoInput = $state<HTMLInputElement>();
 	$effect(() => {
-		if (!initialPhoto) return;
-		const url = URL.createObjectURL(initialPhoto);
-		importPreview = url;
+		const file = photoFile;
+		if (!file) { photoPreview = undefined; return; }
+		const url = URL.createObjectURL(file);
+		photoPreview = url;
 		return () => URL.revokeObjectURL(url);
 	});
+
+	function discardPhoto() {
+		photoFile = generatedPhoto && photoFile === generatedPhoto ? previousPhoto : null;
+		generatedPhoto = null;
+		previousPhoto = null;
+		if (photoInput) photoInput.value = '';
+	}
+
+	async function generatePhoto() {
+		if (generatingPhoto || saving) return;
+		const { draft: current, errors: issues } = collectDraft();
+		photoError = '';
+		if (!current) { photoError = issues.join(' '); return; }
+		if (!current.ingredients.length || !current.steps.length) {
+			photoError = 'Add ingredients and cooking steps before generating a photo.';
+			return;
+		}
+		generatingPhoto = true;
+		try {
+			const res = await fetch('/api/recipes/generate-photo', {
+				method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(current)
+			});
+			if (!res.ok) throw new Error(await errorMessage(res));
+			const blob = await res.blob();
+			if (blob.type !== 'image/webp' || !blob.size) throw new Error('The server did not return an image.');
+			const file = new File([blob], 'generated-recipe.webp', { type: 'image/webp' });
+			if (!generatedPhoto || photoFile !== generatedPhoto) previousPhoto = photoFile;
+			generatedPhoto = file;
+			photoFile = file;
+			if (photoInput) photoInput.value = '';
+		} catch (e) {
+			photoError = e instanceof Error ? e.message : 'Could not generate a photo.';
+		} finally {
+			generatingPhoto = false;
+		}
+	}
 
 	let errors = $state<string[]>([]);
 	let rowErrors = $state<Record<string, string>>({});
@@ -226,6 +268,7 @@
 	}
 
 	async function save() {
+		if (saving || generatingPhoto) return;
 		const { draft: valid, errors: errs } = collectDraft();
 		if (parseTags(tagText).some(t => CATEGORIES.includes(t) || TIME_TAGS.includes(t))) errs.push('Choose categories and cooking time above the personal tags field.');
 		if (currentTags.some(isCalculatedTag)) errs.push('Calorie and serving tags are automatic. Remove them from the tags field.');
@@ -469,27 +512,38 @@
 		{/if}
 	</div>
 
-	<div class="field">
+	<div class="field" id="recipe-photo">
 		<label for="photo">Photo</label>
 		{#if photoPath && !removePhoto && !photoFile}
 			<div class="row current-photo">
-				<img src={photoUrl(photoPath, 'thumb')} alt="" width="64" height="64" />
-				<button type="button" class="btn small" onclick={() => (removePhoto = true)}>Remove</button>
+				<img src={photoUrl(photoPath, 'thumb')} alt="Current presentation of the dish" width="64" height="64" />
+				<button type="button" class="btn small" disabled={generatingPhoto || saving} onclick={() => (removePhoto = true)}>Remove</button>
 			</div>
 		{/if}
-		{#if photoFile && photoFile === initialPhoto}
+		{#if photoFile}
 			<div class="row current-photo">
-				{#if importPreview}<img src={importPreview} alt="" width="64" height="64" />{/if}
-				<span class="muted">Using the photo from the import.</span>
-				<button type="button" class="btn small" onclick={() => (photoFile = null)}>Don't use</button>
+				{#if photoPreview}<img class="photo-preview" src={photoPreview} alt={photoFile === generatedPhoto ? 'Generated recipe photo preview' : 'Recipe photo preview'} />{/if}
+				<div class="photo-actions">
+					<span class="muted">{photoFile === generatedPhoto ? 'AI-generated photo. Saved when you save the recipe.' : photoFile === initialPhoto ? 'Using the photo from the import.' : 'New recipe photo.'}</span>
+					<button type="button" class="btn small" disabled={generatingPhoto || saving} onclick={discardPhoto}>Discard photo</button>
+				</div>
 			</div>
 		{/if}
+		<div class="row">
+			<button type="button" class="btn" disabled={generatingPhoto || saving} onclick={generatePhoto}>
+				<Icon name="camera" size={18} /> {generatingPhoto ? 'Generating photo…' : photoFile === generatedPhoto && generatedPhoto ? 'Regenerate photo' : 'Generate AI photo'}
+			</button>
+		</div>
+		{#if generatingPhoto}<p class="hint muted" role="status">Creating a photo from your recipe. This may take a minute or two.</p>{/if}
+		{#if photoError}<p class="error" role="alert">{photoError}</p>{/if}
 		<input
 			id="photo"
 			type="file"
 			accept="image/*"
 			capture="environment"
-			onchange={(e) => (photoFile = e.currentTarget.files?.[0] ?? null)}
+			bind:this={photoInput}
+			disabled={generatingPhoto || saving}
+			onchange={(e) => { if (e.currentTarget.files?.[0]) { photoFile = e.currentTarget.files[0]; generatedPhoto = null; previousPhoto = null; photoError = ''; } }}
 		/>
 	</div>
 
@@ -508,7 +562,7 @@
 
 	<div class="action-bar">
 		<a class="btn" href={recipeId ? `/recipes/${recipeId}` : '/'}>Cancel</a>
-		<button class="btn primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+		<button class="btn primary" type="submit" disabled={saving || generatingPhoto}>{saving ? 'Saving…' : 'Save'}</button>
 	</div>
 </form>
 
@@ -730,6 +784,10 @@
 		border-color: transparent;
 		font-weight: 600;
 	}
+	#recipe-photo { scroll-margin-top: 96px; }
+	#recipe-photo input { margin-top: 8px; }
+	.photo-preview { width: min(45%, 180px); aspect-ratio: 1; }
+	.photo-actions { display: grid; gap: 8px; justify-items: start; }
 	.current-photo {
 		margin-bottom: 8px;
 	}

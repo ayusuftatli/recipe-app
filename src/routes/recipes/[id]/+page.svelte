@@ -60,6 +60,7 @@
 			</h1>
 			<div class="row meta">
 				{#if recipe.totalMinutes}<span class="chip">{recipe.totalMinutes} min</span>{/if}
+				<a class="link-btn" href="/recipes/{recipe.id}/edit#recipe-photo"><Icon name="camera" size={16} /> {recipe.photo_path ? 'Change photo' : 'Generate photo'}</a>
 				<a class="link-btn version" href="/recipes/{recipe.id}/history" title="Version history">
 					<Icon name="history" size={16} /> Version {recipe.current.version_number}
 				</a>
