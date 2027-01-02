@@ -1,4 +1,4 @@
-import { CATEGORIES, TIME_TAGS } from './categories';
+import { CATEGORY_GROUPS, CATEGORIES, TIME_TAGS } from './categories';
 import { exactGrams, parseServings } from './editor';
 import type { AssistantReply, RecipeDraft } from './schema';
 import { sauceTitle } from './tags';
@@ -10,13 +10,14 @@ export { MAX_SOURCE_CHARS, extractJsonLdRecipe, extractImageUrl, htmlToText } fr
 /** Only offer an estimate for a meal still missing servings after source parsing. */
 export function importHints(draft: RecipeDraft, reply: AssistantReply): ImportHints {
 	const detected = sauceTitle(draft.title);
-	const sauce = detected || reply.is_sauce;
+	const labels = (reply.categories ?? []).map(t => t.trim().toLowerCase().replace(/[-_ ]+/g, ' '));
+	const sauce = detected || (reply.is_sauce ?? labels.includes('sauce'));
 	const tags = new Set<string>();
-	if (reply.is_sauce && !detected) tags.add('sauce');
-	for (const value of reply.categories ?? []) {
-		const tag = value.trim().toLowerCase();
-		if (sauce && ['breakfast', 'lunch', 'dinner'].includes(tag)) continue;
-		if (CATEGORIES.includes(tag) && tags.size < 12) tags.add(tag);
+	if (sauce && !detected) tags.add('sauce');
+	for (const label of labels) {
+		const tag = CATEGORIES.find(t => t.replaceAll('-', ' ') === label);
+		if (!tag || tag === 'sauce' || (sauce && CATEGORY_GROUPS.Meal.includes(tag))) continue;
+		if (tags.size < 12) tags.add(tag);
 	}
 	if (reply.total_minutes && reply.total_minutes < 30) {
 		if (reply.total_minutes < 15) tags.add(TIME_TAGS[0]!);

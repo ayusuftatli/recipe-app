@@ -26,6 +26,7 @@
 	import Icon from './Icon.svelte';
 
 	interface Props {
+		manual?: boolean;
 		draft: RecipeDraft;
 		tags: string[];
 		allTags: string[];
@@ -41,7 +42,7 @@
 		initialPhoto?: File | null;
 	}
 
-	let { draft, tags, totalMinutes, autoSauce = true, allTags, suggestedServings, recipeId, versionNumber, afterTitle, photoPath = null, initialPhoto = null }: Props = $props();
+	let { manual = false, draft, tags, totalMinutes, autoSauce = true, allTags, suggestedServings, recipeId, versionNumber, afterTitle, photoPath = null, initialPhoto = null }: Props = $props();
 
 	// The form owns its state from here on; props only seed it.
 	const seed = untrack(() => $state.snapshot(draft));
@@ -53,6 +54,7 @@
 	let sourceUrl = $state(seed.source_url ?? '');
 	let tagText = $state(untrack(() => tags.filter(personal).join(', ')));
 	let minutes = $state(untrack(() => totalMinutes ?? undefined));
+	let autoTag = $state(untrack(() => manual));
 	let categories = $state(untrack(() => tags.filter(t => CATEGORIES.includes(t))));
 	let inferSauce = $state(untrack(() => autoSauce));
 	const legacyTimes = untrack(() => totalMinutes ? [] : tags.filter(t => TIME_TAGS.includes(t)));
@@ -236,7 +238,7 @@
 
 		saving = true;
 		try {
-			const body = JSON.stringify({ draft: valid, tags: currentTags, totalMinutes: minutes ?? null, autoSauce: inferSauce, change_note: changeNote.trim() || undefined });
+			const body = JSON.stringify({ autoTag, draft: valid, tags: currentTags, totalMinutes: minutes ?? null, autoSauce: inferSauce, change_note: changeNote.trim() || undefined });
 			const res = await fetch(recipeId ? `/api/recipes/${recipeId}` : '/api/recipes', {
 				method: recipeId ? 'PUT' : 'POST',
 				headers: { 'content-type': 'application/json' },
@@ -442,6 +444,9 @@
 		<input id="minutes" type="number" step="any" min="0.01" bind:value={minutes} placeholder="Optional" />
 		{#if !minutes && legacyTimes.length}<small class="muted">{legacyTimes[0]}</small>{/if}
 		<h2>Categories</h2>
+		{#if manual}
+			<label class="row"><input type="checkbox" bind:checked={autoTag} /> Use AI to fill empty categories when saving</label>
+		{/if}
 		{#each Object.entries(CATEGORY_GROUPS) as [name, values]}
 			<details>
 				<summary>{name} · {values.filter(t => currentTags.includes(t)).join(', ') || 'Choose'}</summary>

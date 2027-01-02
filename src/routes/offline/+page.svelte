@@ -11,7 +11,7 @@
 	import { formatQty } from '$lib/format';
 	import { buildGroceryList, mergeChecks, rangeEnd, type GroceryCheck, type GroceryData, type GroceryItem, type GroceryRange } from '$lib/grocery';
 	import { flushChecks, loadOffline, queueCheck } from '$lib/offline';
-	import { NUTRITION_TAGS, tagLabel } from '$lib/tags';
+	import RecipeTags from '$lib/components/RecipeTags.svelte';
 	import { filterRecipes, OFFLINE_GROCERIES, OFFLINE_PATH, OFFLINE_PLAN, tagsOf } from '$lib/offline-view';
 	import type { PlanEntry, RecipeDetail } from '$lib/types';
 
@@ -178,9 +178,9 @@
 		{#if thumb}<img class="hero" src={thumb} alt="" />{/if}
 		<h1>{recipe.current.title}</h1>
 		<div class="row meta">
-			{#each recipe.tags.filter(t => !NUTRITION_TAGS.includes(t)) as t (t)}<span class="chip">{tagLabel(t, recipe.partialCalories)}</span>{/each}
 			<span class="muted version">Version {recipe.current.version_number}</span>
 		</div>
+		<RecipeTags tags={recipe.tags} partialCalories={recipe.partialCalories} totalMinutes={recipe.totalMinutes} />
 		{#key recipe.current.id}
 			{#if recipe.totalMinutes}<p>{recipe.totalMinutes} min</p>{/if}
 			{#if recipe.rating}<p>{'★'.repeat(recipe.rating)}</p>{/if}

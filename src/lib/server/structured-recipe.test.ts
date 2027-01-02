@@ -34,7 +34,7 @@ describe('structured imports', () => {
 		const result = await runAssistant(input(soup), async messages => {
 			const context = JSON.parse(String(messages[1]?.content));
 			expect(context).toMatchObject({ title: soup.name, ingredients: soup.recipeIngredient, cuisine: 'Italian' });
-			expect(context).not.toHaveProperty('instructions');
+			expect(context.instructions).toEqual(soup.recipeInstructions.map(s => s.text));
 			expect(context).not.toHaveProperty('nutrition');
 			return JSON.stringify(enriched);
 		});
@@ -91,5 +91,26 @@ describe('structured imports', () => {
 			{ ...input(soup), image: 'data:image/png;base64,abc' },
 			{ ...input(soup), current: { title: 'Old', servings: 1, yield_g: null, ingredients: [], steps: [] } }
 		]) expect(await runAssistant(request, complete)).toMatchObject({ ok: true, reply: { reply: 'Full assistant' } });
+	});
+});
+
+it('retries missing filter labels separately without replacing the recipe', async () => {
+	const complete = vi.fn()
+		.mockResolvedValueOnce(JSON.stringify({ ...enriched, categories: ['high protein'] }))
+		.mockResolvedValueOnce(JSON.stringify({ categories: ['lunch', 'soup', 'italian', 'stovetop', 'vegetarian'], is_sauce: false }));
+	const result = await runAssistant(input(soup), complete);
+	expect(complete).toHaveBeenCalledTimes(2);
+	expect(result).toMatchObject({ ok: true, reply: {
+		draft: { title: soup.name }, total_minutes: 70,
+		categories: ['lunch', 'soup', 'italian', 'stovetop', 'vegetarian']
+	} });
+});
+
+it('preserves a usable import when the separate tagging request fails', async () => {
+	const complete = vi.fn()
+		.mockResolvedValueOnce(JSON.stringify({ ...enriched, categories: [] }))
+		.mockRejectedValueOnce(new Error('Unavailable'));
+	expect(await runAssistant(input(soup), complete)).toMatchObject({
+		ok: true, reply: { draft: { title: soup.name }, categories: [] }
 	});
 });

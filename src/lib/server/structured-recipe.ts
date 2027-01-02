@@ -89,10 +89,10 @@ export function structuredRecipe(content: string) {
 		context: {
 			title, ingredients, servings: portions,
 			yield: data.recipeYield, cuisine: data.recipeCuisine, category: data.recipeCategory, method: data.cookingMethod,
-			// Timing and method may need interpretation if the site omits a usable duration.
+			// The cooking method still needs evidence when the duration is known.
+			instructions: steps.map(step => step.text),
 			...(!totalMinutes && {
-				totalTime: data.totalTime, prepTime: data.prepTime, cookTime: data.cookTime,
-				instructions: steps.map(step => step.text)
+				totalTime: data.totalTime, prepTime: data.prepTime, cookTime: data.cookTime
 			})
 		}
 	};

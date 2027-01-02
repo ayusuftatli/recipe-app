@@ -121,6 +121,7 @@
 	{/if}
 	<RecipeEditor
 		bind:this={editor}
+		{manual}
 		{draft}
 		totalMinutes={hints?.totalMinutes}
 		tags={hints?.tags ?? []}

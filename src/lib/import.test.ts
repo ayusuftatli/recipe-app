@@ -204,3 +204,8 @@ it('keeps only supported categories, derives time bands and ignores model nutrit
 	expect(importHints(draft(), { ...reply, total_minutes: 30 }).tags).toEqual(['chicken', 'dinner']);
 	expect(importHints(draft(), { ...reply, is_sauce: true }).tags).not.toContain('dinner');
 });
+
+it('normalizes method labels and omits meal filters for standalone sauces', () => {
+	const reply = { draft: draft(), reply: '', categories: ['Sauce', 'Snack', 'Dinner', 'No cook', 'no_cook', 'Gluten free'] };
+	expect(importHints(draft(), reply).tags).toEqual(['sauce', 'no-cook']);
+});

@@ -8,9 +8,7 @@
 	import RecipeView from '$lib/components/RecipeView.svelte';
 	import Experience from '$lib/components/Experience.svelte';
 	import Membership from '$lib/components/Membership.svelte';
-	import { TIME_TAGS } from '$lib/categories';
-	import { browseHref } from '$lib/filters';
-	import { NUTRITION_TAGS, NEEDS_SERVINGS, tagLabel } from '$lib/tags';
+	import RecipeTags from '$lib/components/RecipeTags.svelte';
 	import { pantryImage } from '$lib/pantry';
 	import { photoUrl } from '$lib/format';
 	import type { RecipeDraft } from '$lib/schema';
@@ -62,17 +60,11 @@
 			</h1>
 			<div class="row meta">
 				{#if recipe.totalMinutes}<span class="chip">{recipe.totalMinutes} min</span>{/if}
-				{#each data.display.tags.filter(t => !NUTRITION_TAGS.includes(t) && !(recipe.totalMinutes && TIME_TAGS.includes(t))) as t (t)}
-					{#if t === NEEDS_SERVINGS}
-						<a class="chip" href="/recipes/{recipe.id}/edit#servings">Add servings</a>
-					{:else}
-						<a class="chip" href={browseHref('', { tags: [t] })}>{tagLabel(t, data.display.partialCalories)}</a>
-					{/if}
-				{/each}
 				<a class="link-btn version" href="/recipes/{recipe.id}/history" title="Version history">
 					<Icon name="history" size={16} /> Version {recipe.current.version_number}
 				</a>
 			</div>
+			<RecipeTags {...data.display} recipeId={recipe.id} totalMinutes={recipe.totalMinutes} />
 			<details>
 				<summary>Chapters</summary>
 				<div class="row">

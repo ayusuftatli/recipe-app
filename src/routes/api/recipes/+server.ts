@@ -1,3 +1,6 @@
+import { z } from 'zod';
+import { CATEGORY_GROUPS } from '$lib/categories';
+import { classifyRecipe } from '$lib/server/llm';
 import { filtered, readSelection } from '$lib/filters';
 import { listChapters } from '$lib/server/chapters';
 import { json } from '@sveltejs/kit';
@@ -17,7 +20,17 @@ export const GET: RequestHandler = async ({ url }) => {
 };
 
 export const POST: RequestHandler = async ({ request }) => {
-	const body = await readBody(request, SaveRecipeRequest);
+	const body = await readBody(request, SaveRecipeRequest.extend({ autoTag: z.boolean().optional() }));
+	if (body.autoTag) {
+		const suggested = await classifyRecipe(body.draft);
+		for (const values of Object.values(CATEGORY_GROUPS)) {
+			if (values.some(t => body.tags.includes(t))) continue;
+			for (const tag of suggested) {
+				if (tag === 'sauce' && body.autoSauce === false) continue;
+				if (values.includes(tag) && body.tags.length < 30) body.tags.push(tag);
+			}
+		}
+	}
 	const id = await createRecipe(body.draft, body.tags, body.change_note, body);
 	await queueMatch(id);
 	return json({ id, version_number: 1 }, { status: 201 });
