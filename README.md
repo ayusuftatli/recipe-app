@@ -142,7 +142,10 @@ is a point-in-time copy and receives no further writes.
 4. For the assistant, set `OPENROUTER_API_KEY` and `LLM_MODEL` (an
    OpenRouter model id that supports JSON-schema output and image input).
    Recipe photo generation uses the same key and defaults to `openai/gpt-image-2.5-flare`
-   (optional `IMAGE_MODEL` override). Recipes containing rice grains automatically
+   (optional `IMAGE_MODEL` override). Before each image request, `LLM_MODEL` creates
+   a dish-specific description, presentation and visual pitfalls from the original recipe.
+   The image request uses those directions plus the original ingredients and steps.
+   Recipes containing rice grains automatically
    use `google/gemini-nano-banana-3` instead. Both produce square 1024 × 1024 WebP
    images. In the recipe editor, generate or regenerate a photo and preview it before saving.
    The token count and cost of each request are written to the server log.
