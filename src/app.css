@@ -1,5 +1,6 @@
 :root {
 	--bg: #f7f6f2;
+	--nav-bg: #123d39;
 	--surface: #ffffff;
 	/* The track behind a segmented control. */
 	--sunk: #e9e7df;
@@ -341,8 +342,10 @@ body:has(.pantry) {
 	/* Carry the bar colour behind the home indicator while keeping taps above it. */
 	:root {
 		--gesture-space: env(safe-area-inset-bottom, 0px);
+		background: var(--nav-bg);
 		scroll-padding-bottom: calc(80px + var(--gesture-space));
 	}
+	body { min-height: 100dvh; }
 	main { padding-bottom: calc(96px + var(--gesture-space)); }
 	body nav.section-tabs[aria-label] {
 		position: fixed;
@@ -350,7 +353,7 @@ body:has(.pantry) {
 		z-index: 22;
 		margin: 0;
 		padding: 6px max(8px, env(safe-area-inset-right)) calc(10px + var(--gesture-space)) max(8px, env(safe-area-inset-left));
-		background: #123d39;
+		background: var(--nav-bg);
 		color: #fff7e6;
 		border: 0;
 	}

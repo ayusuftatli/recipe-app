@@ -236,7 +236,7 @@
 		height: var(--nav-height);
 		padding-inline: max(var(--gutter), calc((100% - 1580px) / 2 + var(--gutter)));
 		gap: clamp(16px, 3vw, 56px);
-		background: #123d39;
+		background: var(--nav-bg);
 		color: #fff7e6;
 	}
 	.pantry nav, .actions { gap: 4px; }
@@ -310,7 +310,7 @@
 		.pantry nav > a :global(svg) { width: 21px; height: 21px; }
 		.pantry nav > a[aria-current] { color: #ffb79b; }
 		.pantry .shortcuts, .add-recipe span { display: none; }
-		header { background: #123d39; color: #fff7e6; border-bottom: 0; min-height: 60px; }
+		header { background: var(--nav-bg); color: #fff7e6; border-bottom: 0; min-height: 60px; }
 		header .brand, header .icon-btn { color: inherit; }
 		header .brand { display: flex; gap: 10px; align-items: center; font: bold italic 25px Georgia, serif; letter-spacing: -.8px; }
 		header .back-label { display: inline; margin-right: 8px; }
