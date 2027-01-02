@@ -201,7 +201,7 @@ function versionValues(recipeId: string, versionNumber: number, draft: RecipeDra
 type Metadata = { totalMinutes?: number | null; autoSauce?: boolean };
 
 /** Creates a recipe and its version 1. */
-export async function createRecipe(draft: RecipeDraft, tags: string[], changeNote?: string, metadata: Metadata = {}): Promise<string> {
+export async function createRecipe(draft: RecipeDraft, tags: string[], changeNote?: string, metadata: Metadata & { photoPath?: string } = {}): Promise<string> {
 	const now = new Date().toISOString();
 	const recipeId = uuid();
 	const version = versionValues(recipeId, 1, draft, changeNote, now);
@@ -210,6 +210,7 @@ export async function createRecipe(draft: RecipeDraft, tags: string[], changeNot
 			.values({
 				id: recipeId,
 				currentVersionId: version.id,
+				photoPath: metadata.photoPath,
 				totalMinutes: metadata.totalMinutes, autoSauce: metadata.autoSauce,
 				tags: JSON.stringify(uniqueTags(tags)),
 				createdAt: now,

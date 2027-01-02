@@ -177,24 +177,25 @@ or deploy it before testing against a hosted cookbook.
 
 1. Run `npm run zip:extension`. In Firefox 140 or newer open
    `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**
-   and select `extension/.output/recipe-box-0.1.0-firefox.zip`.
+   and select `extension/.output/recipe-box-0.2.0-firefox.zip`.
    [Temporary installs](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/)
    last until Firefox restarts. Permanent distribution requires signing.
-2. Open Recipe Box Clipper from the extensions menu and save your Recipe Box
-   origin, e.g. `http://localhost:5173` or your HTTPS site without a path.
-3. On a recipe page choose **Review in Recipe Box**. Selected text takes
-   priority, then Recipe JSON-LD, then rendered text (up to 15,000 characters).
-   Use **Send just the link** for the usual server-side importer. After setup,
-   links and highlighted text also have right-click actions.
-4. Sign in if needed. Check **Preview source** and choose **Create draft**.
-   Review the result before saving. An exact source URL match against a
-   current recipe version shows a warning, including for archived recipes.
+2. Sign in to Recipe Box in Firefox. Pin the extension and click its icon.
+   Enter your HTTPS cookbook address (or `http://localhost:5173` for development),
+   choose **Connect cookbook** and allow Firefox access to that site. You can
+   change the address later in the extension preferences.
+3. Click the toolbar icon on a recipe page. Selected text takes priority,
+   then Recipe JSON-LD, then rendered text (up to 15,000 characters). You can
+   also right-click a link or selection to save it directly.
+4. The badge shows **…** while saving, **✓** for success, **=** for a duplicate,
+   and **!** for a problem. Hover for details. Exact source URL matches against
+   current versions, including archived recipes, skip the import.
 
-Only the site address is saved in extension storage. The clip travels in the
-new tab's URL fragment, which the app clears on load. It may briefly be visible
-in the browser. Review private text, query strings and image links before
-sharing. Creating a draft sends the source to the configured assistant and
-lets Recipe Box fetch the photo if available. A refresh discards a pending clip.
+Only the cookbook address is saved in extension storage. Each click sends
+the source, URL and any image link directly to the authenticated `/api/clip`
+endpoint. Recipe Box uses its configured assistant and saves complete results
+immediately. Avoid clipping private text or URLs that contain secrets.
+If your session expires, sign in again and retry the clip.
 
 For development, `npm run dev:extension` starts WXT for Firefox.
 `npm run build:extension` builds an unpacked extension. Run `npm run check`,

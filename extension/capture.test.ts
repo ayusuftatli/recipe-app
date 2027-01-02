@@ -9,7 +9,6 @@ const metadata = '<script type="application/ld+json">{"@graph":[{"@type":"Recipe
 function tab(overrides = {}, blocked = false) {
 	const page = { url, title: 'Food blog', metadata, text: '1 onion', selection: '', ...overrides };
 	vi.stubGlobal('browser', {
-		tabs: { query: async () => [{ id: 7, url }] },
 		scripting: { executeScript: async () => blocked ? [] : [{ result: page }] }
 	});
 }
@@ -19,22 +18,22 @@ afterEach(() => vi.unstubAllGlobals());
 describe('Recipe Box Clipper', () => {
 	it('captures a structured recipe and resolves its image', async () => {
 		tab();
-		const result = await inspectTab();
-		expect(result).toMatchObject({ title: 'Çorba', count: 1, capture: { kind: 'json-ld', imageUrl: 'https://example.org/soup.jpg' } });
-		const target = new URL(captureUrl(origin, result.capture));
+		const result = await inspectTab({ id: 7, url });
+		expect(result).toMatchObject({ kind: 'json-ld', imageUrl: 'https://example.org/soup.jpg', content: expect.stringContaining('Çorba') });
+		const target = new URL(captureUrl(origin, result));
 		expect(target.pathname).toBe('/recipes/new');
 		expect(target.search).toBe('');
-		expect(readCapture(target.hash)).toEqual(result.capture);
+		expect(readCapture(target.hash)).toEqual(result);
 	});
 	it('prefers selected text over metadata and falls back to rendered text', async () => {
 		tab({ selection: '½ tsp salt & pepper' });
-		expect((await inspectTab()).capture).toMatchObject({ kind: 'text', content: '½ tsp salt & pepper' });
+		expect(await inspectTab({ id: 7, url })).toMatchObject({ kind: 'text', content: '½ tsp salt & pepper' });
 		tab({ metadata: '' });
-		expect((await inspectTab()).capture).toEqual({ url, kind: 'text', content: '1 onion', imageUrl: null });
+		expect(await inspectTab({ id: 7, url })).toEqual({ url, kind: 'text', content: '1 onion', imageUrl: null });
 	});
 	it('offers just the link when injection fails', async () => {
 		tab({}, true);
-		expect((await inspectTab()).capture).toEqual({ url });
+		expect(await inspectTab({ id: 7, url })).toEqual({ url });
 		expect(readCapture(new URL(captureUrl(origin, { url })).hash)).toEqual({ url });
 	});
 	it('rejects invalid fragments and oversized or unsafe sources', () => {

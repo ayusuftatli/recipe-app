@@ -6,8 +6,10 @@ export default defineConfig({
 	zip: { artifactTemplate: 'recipe-box-{{version}}-{{browser}}.zip', zipSources: false },
 	manifest: {
 		name: 'Recipe Box Clipper',
-		description: 'Bring recipes, links and highlighted text into Recipe Box for review.',
+		description: 'Save recipes, links and highlighted text directly to your cookbook.',
 		icons: { 192: 'icon.png' },
+		action: { default_title: 'Save to Recipe Box', default_icon: 'icon.png' },
+		optional_host_permissions: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*', 'http://[::1]/*'],
 		permissions: ['activeTab', 'scripting', 'storage', 'contextMenus'],
 		browser_specific_settings: {
 			gecko: {
