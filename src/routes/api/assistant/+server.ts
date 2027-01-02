@@ -1,10 +1,12 @@
 import { error, json } from '@sveltejs/kit';
+import { Clip } from '@recipe-box/shared';
 import { z } from 'zod';
 import { asUrl, describeDraft, finalizeDraft, importHints, minimumStatedServings } from '$lib/import';
 import { RecipeDraft } from '$lib/schema';
 import { FetchPageError, fetchImage, fetchRecipeSource } from '$lib/server/fetch-page';
 import { LlmError, runAssistant, type AssistantInput } from '$lib/server/llm';
 import { MAX_UPLOAD_BYTES, photoToDataUrl } from '$lib/server/photos';
+import { recipeBySource } from '$lib/server/recipes';
 import { llmLimiter } from '$lib/server/rate-limit';
 import type { AssistantResponse } from '$lib/types';
 import type { RequestHandler } from './$types';
@@ -59,7 +61,21 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	try {
 		const url = asUrl(message);
 		let pagePhoto: Promise<string | undefined> | undefined;
-		if (url) {
+		const clip = form.get('clip');
+		if (clip !== null) {
+			if (typeof clip !== 'string' || clip.length > 150_000 || current || parsed.data.photo) error(400, 'Invalid clip');
+			let value: unknown;
+			try {
+				value = JSON.parse(clip);
+			} catch {
+				error(400, 'Invalid clip');
+			}
+			const result = Clip.safeParse(value);
+			if (!result.success || result.data.url !== message) error(400, 'Invalid clip source');
+			const { imageUrl, ...source } = result.data;
+			input.source = source;
+			if (imageUrl) pagePhoto = pagePhotoDataUrl(imageUrl);
+		} else if (url) {
 			const { imageUrl, ...source } = await fetchRecipeSource(url);
 			input.source = { url: url.href, ...source };
 			// A new recipe from a link takes the page's picture along; downloaded while the model works.
@@ -77,6 +93,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 
 		const draft = result.reply.draft ? finalizeDraft(result.reply.draft, current ?? null) : null;
 		if (draft && !current) {
+			if (input.source) draft.source_url = input.source.url;
 			draft.servings = minimumStatedServings(input.source?.content ?? message, input.source?.kind) ?? draft.servings;
 		}
 		const photo = draft ? await pagePhoto : undefined;
@@ -84,6 +101,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 			ok: true,
 			reply: result.reply.reply,
 			draft,
+			duplicate: draft && !current && input.source ? await recipeBySource(input.source.url) : undefined,
 			summary: draft ? describeDraft(draft) : null,
 			hints: draft && !current ? importHints(draft, result.reply) : undefined,
 			...(photo ? { photo } : {})

@@ -105,6 +105,7 @@ export type AssistantResponse =
 			draft: RecipeDraft | null;
 			summary: string | null;
 			hints?: ImportHints;
+			duplicate?: { id: string; title: string };
 			/** data: URL of the picture found on an imported page (new recipes only). */
 			photo?: string;
 	  }

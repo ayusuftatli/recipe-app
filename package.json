@@ -13,9 +13,14 @@
     "start": "node --env-file-if-exists=.env build",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "dev:extension": "npm run dev -w extension",
+    "build:extension": "npm run build -w extension",
+    "zip:extension": "npm run zip -w extension",
+    "check:extension": "npm run check -w extension"
   },
   "dependencies": {
+    "@recipe-box/shared": "*",
     "drizzle-orm": "^0.45.4",
     "idb": "^8.0.4",
     "postgres": "^4.4.0",
@@ -34,5 +39,9 @@
     "typescript": "^5.9.3",
     "vite": "^7.3.7",
     "vitest": "^3.2.7"
-  }
+  },
+  "workspaces": [
+    "packages/*",
+    "extension"
+  ]
 }

@@ -46,6 +46,17 @@ function uniqueTags(tags: string[]): string[] {
 	return [...new Set(tags.map((t) => t.trim().toLowerCase()).filter((t) => t && !isCalculatedTag(t)))].sort();
 }
 
+/** Warn about existing imports, including archived recipes, without blocking a new version. */
+export async function recipeBySource(url: string) {
+	const [match] = await db.select({ id: recipes.id, title: recipeVersions.title })
+		.from(recipes)
+		.innerJoin(recipeVersions, eq(recipeVersions.id, recipes.currentVersionId))
+		.where(eq(recipeVersions.sourceUrl, url))
+		.orderBy(desc(recipes.updatedAt))
+		.limit(1);
+	return match;
+}
+
 export interface ListOptions {
 	q?: string;
 	tag?: string[];

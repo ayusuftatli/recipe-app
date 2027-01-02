@@ -49,12 +49,16 @@ test.skipIf(!process.env.TEST_POSTGRES_URL)('SQLite cutover, restart, concurrent
 			await runMigrations();
 
 			const draft = { title: '100% Lime', servings: 1.5, yield_g: null, ingredients: [], steps: [] };
-			const id = await createRecipe(draft, ['citrus']);
+			const { recipeBySource } = await import('../recipes');
+			const source_url = 'https://example.org/lime';
+			const id = await createRecipe({ ...draft, source_url }, ['citrus']);
+			expect(await recipeBySource(source_url)).toEqual({ id, title: draft.title });
 			expect(await listRecipes({ q: '% lime', tag: ['citrus'] })).toMatchObject([{ id }]);
 			const saves = await Promise.all(Array.from({ length: 10 }, (_, i) =>
 				saveRecipe(id, { ...draft, title: 'Edit ' + i }, [])
 			));
 			expect(saves.every((s) => s?.created)).toBe(true);
+			expect(await recipeBySource(source_url)).toBeUndefined();
 			expect(await restoreVersion(id, 1)).toBe(12);
 			expect(await listVersions(id)).toHaveLength(12);
 			// Automatic tags are projections of the current version, never stored on a recipe.

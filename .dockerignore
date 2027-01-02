@@ -4,3 +4,7 @@ build
 data
 .env
 .git
+
+extension/.output
+extension/.wxt
+**/node_modules

@@ -1,8 +1,13 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { takeClip } from '$lib/clip';
+	import { captureUrl, type Capture } from '@recipe-box/shared';
 	import { enhance } from '$app/forms';
 
 	let { form } = $props();
 	let busy = $state(false);
+	let capture: Capture | null | undefined;
+	onMount(() => { capture = takeClip(); });
 </script>
 
 <svelte:head><title>Log in · Recipe Box</title></svelte:head>
@@ -13,7 +18,10 @@
 		method="POST"
 		use:enhance={() => {
 			busy = true;
-			return async ({ update }) => {
+			return async ({ update, result }) => {
+				if (capture && result.type === 'redirect' && result.location === '/recipes/new') {
+					result.location = captureUrl(location.origin, capture).slice(location.origin.length);
+				}
 				await update();
 				busy = false;
 			};

@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { takeClip } from '$lib/clip';
+	import type { Capture } from '@recipe-box/shared';
+	import { onMount, tick } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import RecipeChat from '$lib/components/RecipeChat.svelte';
 	import RecipeEditor from '$lib/components/RecipeEditor.svelte';
@@ -8,8 +10,11 @@
 	import type { RecipeDraft } from '$lib/schema';
 
 	let { data } = $props();
+	let capture = $state<Capture | null>();
+	onMount(() => { capture = takeClip(); });
 
 	let draft = $state<RecipeDraft | null>(null);
+	let duplicate = $state<{ id: string; title: string }>();
 	let hints = $state<ImportHints>();
 	let importPhoto = $state<File | null>(null);
 	let editor = $state<ReturnType<typeof RecipeEditor>>();
@@ -25,11 +30,13 @@
 		document.getElementById('review')?.scrollIntoView({ behavior: 'smooth' });
 	}
 
-	async function onDraft(d: RecipeDraft, _reply: string, photo: File | null, initialHints?: ImportHints) {
+	async function onDraft(d: RecipeDraft, _reply: string, photo: File | null, initialHints?: ImportHints, match?: { id: string; title: string }) {
+		capture = undefined;
 		if (draft && editor) {
 			editor.setDraft(d);
 			return;
 		}
+		duplicate = match;
 		hints = initialHints;
 		importPhoto = photo;
 		draft = d;
@@ -52,7 +59,11 @@
 
 <h1>Add a recipe</h1>
 
-{#if !draft && !started}
+{#if capture === null}
+	<p class="error">This clip could not be read. Try clipping the link instead.</p>
+{/if}
+
+{#if !draft && !started && !capture}
 	<p class="muted lead">Pick whichever is easiest. You'll review everything before it's saved.</p>
 	<ul class="ways">
 		<li>
@@ -88,6 +99,8 @@
 
 <RecipeChat
 	bind:this={chat}
+	{capture}
+	onDiscard={() => (capture = undefined)}
 	getCurrent={() => (draft && editor ? editor.getDraft() : null)}
 	{onDraft}
 	onSend={() => (started = true)}
@@ -100,6 +113,9 @@
 
 {#if draft}
 	<h2 id="review">{manual ? 'Your recipe' : 'Review'}</h2>
+	{#if duplicate}
+		<p class="duplicate">Already saved from this URL as <a href={'/recipes/' + encodeURIComponent(duplicate.id)} target="_blank" rel="noopener noreferrer">{duplicate.title}</a>. Saving here will create another recipe.</p>
+	{/if}
 	{#if !manual}
 		<p class="muted hint">Check the result, especially weights marked estimated, then save. You can keep chatting above to change it.</p>
 	{/if}
@@ -115,6 +131,7 @@
 {/if}
 
 <style>
+	.duplicate { background: var(--warn-bg); padding: 12px; border-radius: var(--radius); }
 	.lead {
 		margin: 0 0 16px;
 	}

@@ -160,3 +160,35 @@ is a point-in-time copy and receives no further writes.
   list built from the plan (pure, tested); `src/lib/server/plan.ts` and
   `src/lib/server/grocery.ts` hold the data access and the background naming
 - `src/routes/api/` — JSON API (validated with Zod); pages under `src/routes/`
+
+## Firefox clipper
+
+The root SvelteKit app, WXT extension (`extension/`) and shared TypeScript
+extractors and schemas (`packages/shared/`) use one npm lockfile. Run
+`npm ci` at the repository root. Start the updated app with `npm run dev`
+or deploy it before testing against a hosted cookbook.
+
+1. Run `npm run zip:extension`. In Firefox 140 or newer open
+   `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**
+   and select `extension/.output/recipe-box-0.1.0-firefox.zip`.
+   [Temporary installs](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/)
+   last until Firefox restarts. Permanent distribution requires signing.
+2. Open Recipe Box Clipper from the extensions menu and save your Recipe Box
+   origin, e.g. `http://localhost:5173` or your HTTPS site without a path.
+3. On a recipe page choose **Review in Recipe Box**. Selected text takes
+   priority, then Recipe JSON-LD, then rendered text (up to 15,000 characters).
+   Use **Send just the link** for the usual server-side importer. After setup,
+   links and highlighted text also have right-click actions.
+4. Sign in if needed. Check **Preview source** and choose **Create draft**.
+   Review the result before saving. An exact source URL match against a
+   current recipe version shows a warning, including for archived recipes.
+
+Only the site address is saved in extension storage. The clip travels in the
+new tab's URL fragment, which the app clears on load. It may briefly be visible
+in the browser. Review private text, query strings and image links before
+sharing. Creating a draft sends the source to the configured assistant and
+lets Recipe Box fetch the photo if available. A refresh discards a pending clip.
+
+For development, `npm run dev:extension` starts WXT for Firefox.
+`npm run build:extension` builds an unpacked extension. Run `npm run check`,
+`npm run check:extension` and `npm test` from the root.

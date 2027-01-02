@@ -3,18 +3,21 @@
 	import type { RecipeDraft } from '$lib/schema';
 	import type { AssistantResponse, ImportHints } from '$lib/types';
 	import Icon from './Icon.svelte';
+	import type { Capture } from '@recipe-box/shared';
 
 	interface Props {
+		capture?: Capture | null;
+		onDiscard?: () => void;
 		/** Returns the recipe being edited (to refine), or null to start a new one. */
 		getCurrent: () => { draft: RecipeDraft | null; errors: string[] } | null;
-		onDraft: (draft: RecipeDraft, reply: string, photo: File | null, hints?: ImportHints) => void;
+		onDraft: (draft: RecipeDraft, reply: string, photo: File | null, hints?: ImportHints, duplicate?: { id: string; title: string }) => void;
 		placeholder: string;
 		intro?: string;
 		/** Called when a message goes out, before the reply is in. */
 		onSend?: () => void;
 	}
 
-	let { getCurrent, onDraft, placeholder, intro, onSend }: Props = $props();
+	let { capture, onDiscard, getCurrent, onDraft, placeholder, intro, onSend }: Props = $props();
 
 	type Message =
 		| { role: 'user'; text: string; photo?: string }
@@ -45,7 +48,7 @@
 	}
 
 	async function send() {
-		const message = text.trim();
+		const message = capture?.url ?? text.trim();
 		if ((!message && !photo) || busy) return;
 
 		const current = getCurrent();
@@ -65,6 +68,7 @@
 
 		const form = new FormData();
 		form.set('message', message);
+		if (capture && 'content' in capture) form.set('clip', JSON.stringify(capture));
 		if (sentPhoto) form.set('photo', sentPhoto);
 		if (current?.draft) form.set('draft', JSON.stringify(current.draft));
 
@@ -77,7 +81,7 @@
 				messages.push({ role: 'error', text: data.error, raw: data.raw });
 			} else {
 				messages.push({ role: 'assistant', text: data.reply, summary: data.summary, photo: Boolean(data.draft && data.photo) });
-				if (data.draft) onDraft(data.draft, data.reply, sentPhoto ?? (await pagePhoto(data.photo)), data.hints);
+				if (data.draft) onDraft(data.draft, data.reply, sentPhoto ?? (await pagePhoto(data.photo)), data.hints, data.duplicate);
 			}
 		} catch {
 			messages.push({ role: 'error', text: 'Network error — are you online?' });
@@ -147,40 +151,54 @@
 			send();
 		}}
 	>
-		{#if photo}
-			<div class="chip-row">
-				<span class="chip"><Icon name="camera" size={16} /> {photo.name}</span>
-				<button type="button" class="icon-btn" aria-label="Remove photo" onclick={() => { photo = null; if (fileInput) fileInput.value = ''; }}><Icon name="close" size={18} /></button>
+		{#if capture}
+			<strong>Clipped from {new URL(capture.url).hostname}</strong>
+			<details>
+				<summary>Preview source</summary>
+				<div class="clip">{capture.url}{'content' in capture ? '\n' + capture.content : ''}</div>
+			</details>
+			<p class="muted">The assistant will read this source and prepare a draft for review.</p>
+			<div class="buttons">
+				<button class="btn" type="button" disabled={busy} onclick={onDiscard}>Discard</button>
+				<button class="btn primary" type="submit" disabled={busy}>{busy ? 'Working…' : 'Create draft'}</button>
+			</div>
+		{:else}
+			{#if photo}
+				<div class="chip-row">
+					<span class="chip"><Icon name="camera" size={16} /> {photo.name}</span>
+					<button type="button" class="icon-btn" aria-label="Remove photo" onclick={() => { photo = null; if (fileInput) fileInput.value = ''; }}><Icon name="close" size={18} /></button>
+				</div>
+			{/if}
+			<textarea
+				bind:this={textarea}
+				bind:value={text}
+				rows="3"
+				{placeholder}
+				aria-label="Message to the recipe assistant"
+				onkeydown={onKeydown}
+			></textarea>
+			<div class="buttons">
+				<label class="btn" title="Add a photo of a recipe">
+					<Icon name="camera" /> Photo
+					<input
+						bind:this={fileInput}
+						type="file"
+						accept="image/*"
+						capture="environment"
+						hidden
+						onchange={(e) => (photo = e.currentTarget.files?.[0] ?? null)}
+					/>
+				</label>
+				<button class="btn primary send" type="submit" disabled={busy || (!text.trim() && !photo)}>
+					{busy ? 'Working…' : 'Send'}
+				</button>
 			</div>
 		{/if}
-		<textarea
-			bind:this={textarea}
-			bind:value={text}
-			rows="3"
-			{placeholder}
-			aria-label="Message to the recipe assistant"
-			onkeydown={onKeydown}
-		></textarea>
-		<div class="buttons">
-			<label class="btn" title="Add a photo of a recipe">
-				<Icon name="camera" /> Photo
-				<input
-					bind:this={fileInput}
-					type="file"
-					accept="image/*"
-					capture="environment"
-					hidden
-					onchange={(e) => (photo = e.currentTarget.files?.[0] ?? null)}
-				/>
-			</label>
-			<button class="btn primary send" type="submit" disabled={busy || (!text.trim() && !photo)}>
-				{busy ? 'Working…' : 'Send'}
-			</button>
-		</div>
 	</form>
 </section>
 
 <style>
+	.clip { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 15rem; overflow: auto; }
 	.chat {
 		margin: 12px 0;
 	}

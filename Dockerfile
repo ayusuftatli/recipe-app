@@ -1,6 +1,8 @@
 FROM node:22-trixie-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY packages/shared/package.json ./packages/shared/
+COPY extension/package.json ./extension/
 RUN npm ci
 COPY . .
 RUN npm run build && npm prune --omit=dev
