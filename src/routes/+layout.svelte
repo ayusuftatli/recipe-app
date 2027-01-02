@@ -102,7 +102,7 @@
 	{#if !offlinePage}
 		<div class="pantry" class:secondary={!!sub}>
 			<a href="/" class="wordmark"><img src="/icon-192.png" width="36" height="36" alt="" /> Stirby</a>
-			<nav aria-label="Main">
+			<nav class="section-tabs" aria-label="Main">
 				{#each TABS as tab}
 					{@const active = selectedPath === tab.href || (tab.href === '/' && selectedPath.startsWith('/recipes/') && selectedPath !== addRecipe.href)}
 					<a href={tab.href} aria-current={active ? 'page' : undefined}>
@@ -293,12 +293,22 @@
 	}
 	@media (width < 1024px) {
 		.pantry.secondary { display: none; }
-		.pantry { flex-wrap: wrap; height: auto; gap: 0; padding: calc(8px + env(safe-area-inset-top)) 14px 6px; }
+		.pantry { height: auto; gap: 0; padding: calc(8px + env(safe-area-inset-top)) 14px 6px; }
 		.pantry .wordmark { font-size: 23px; }
 		.actions { gap: 4px; }
 		.actions a, .actions button { padding-inline: 9px; }
-		.pantry nav { order: 3; width: 100%; justify-content: space-between; margin-top: 6px; }
-		.pantry nav > a { flex: 1; justify-content: center; padding-inline: 4px; font-size: .85rem; }
+		.pantry nav > a {
+			flex: 1;
+			flex-direction: column;
+			justify-content: center;
+			height: 50px;
+			padding: 0;
+			gap: 3px;
+			font-size: .73rem;
+			font-weight: 600;
+		}
+		.pantry nav > a :global(svg) { width: 21px; height: 21px; }
+		.pantry nav > a[aria-current] { color: #ffb79b; }
 		.pantry .shortcuts, .add-recipe span { display: none; }
 		header { background: #123d39; color: #fff7e6; border-bottom: 0; min-height: 60px; }
 		header .brand, header .icon-btn { color: inherit; }
@@ -308,7 +318,6 @@
 		header .btn { background: #ffffff14; color: inherit; border-color: #ffffff35; }
 	}
 	@media (width < 560px) {
-		.pantry nav > a { flex-direction: column; font-size: .73rem; gap: 3px; padding: 5px 0; }
 		.wordmark img { width: 30px; height: 30px; }
 		.pantry .wordmark { font-size: 21px; gap: 5px; }
 	}

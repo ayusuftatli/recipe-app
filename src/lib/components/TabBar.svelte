@@ -6,7 +6,7 @@
 	let { tabs }: { tabs: { href: string; label: string; icon: IconName; current: boolean }[] } = $props();
 </script>
 
-<nav class="tabbar" aria-label="Sections">
+<nav class="tabbar section-tabs" aria-label="Sections">
 	{#each tabs as tab (tab.href)}
 		<a href={tab.href} class:current={tab.current} aria-current={tab.current ? 'page' : undefined}>
 			<Icon name={tab.icon} size={22} />
@@ -50,11 +50,10 @@
 		color: var(--accent);
 	}
 	@media (width < 1024px) {
-		.tabbar { background: var(--bg); gap: 4px; padding-block: 5px; }
-		a, button { height: 52px; border-radius: 14px; gap: 3px; }
-		a.current { background: var(--accent-soft); }
+		.tabbar { gap: 4px; }
+		a, button { height: 50px; border-radius: 9px; gap: 3px; color: inherit; }
+		a.current, button[aria-expanded=true] { background: #ffffff24; color: #ffb79b; }
 		@media (width < 380px) {
-			.tabbar { gap: 0; padding-inline: 3px; }
 			a, button { font-size: .67rem; }
 		}
 	}
