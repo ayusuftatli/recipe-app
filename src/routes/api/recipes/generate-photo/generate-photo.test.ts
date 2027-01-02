@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 import { POST } from './+server';
-import { generateRecipeImage } from '$lib/server/recipe-image';
+import { generateRecipeImage, hasRice } from '$lib/server/recipe-image';
 
 const config = vi.hoisted(() => ({ OPENROUTER_API_KEY: 'test-key', IMAGE_MODEL: '' }));
 vi.mock('$env/dynamic/private', () => ({ env: config }));
@@ -38,6 +38,21 @@ describe('recipe photo generation', () => {
 		expect(sent.prompt).not.toContain(recipe.source_url);
 		expect(result.headers.get('content-type')).toBe('image/webp');
 		expect(result.headers.get('cache-control')).toBe('no-store');
+		expect(await sharp(Buffer.from(await result.arrayBuffer())).metadata()).toMatchObject({ format: 'webp', width: 1024, height: 1024 });
+	});
+	it.each(['rice', 'Basmati rice', 'Jasmine rice', 'cooked brown rice', 'Basmatireis', 'Vollkornreis', 'Pirinç', 'Baldo pirinç', 'arborio', 'arroz', 'riz', 'riso'])('detects rice grains: %s', name => {
+		expect(hasRice({ ...recipe, ingredients: [{ ...recipe.ingredients[0]!, name }] })).toBe(true);
+	});
+	it.each(['rice vinegar', 'rice noodles', 'rice flour', 'rice paper', 'rice bran oil', 'cauliflower rice', 'Reisessig', 'Reisnudeln', 'Reismehl', 'pirinç unu', 'udon', 'chips', 'price'])('does not route rice-free dishes: %s', name => {
+		expect(hasRice({ ...recipe, ingredients: [{ ...recipe.ingredients[0]!, name }] })).toBe(false);
+	});
+	it('automatically uses Nano Banana 3 for rice, with Gemini sizing and the same WebP result', async () => {
+		const request = await provider();
+		vi.stubGlobal('fetch', request);
+		const result = await call({ ...recipe, ingredients: [...recipe.ingredients, { ...recipe.ingredients[0]!, id: 'rice', name: 'basmati rice' }] });
+		const sent = JSON.parse(request.mock.calls[0]![1].body);
+		expect(sent).toMatchObject({ model: 'google/gemini-nano-banana-3', aspect_ratio: '1:1', resolution: '1K', response_format: 'b64_json', n: 1 });
+		for (const key of ['quality', 'background', 'output_format', 'output_compression']) expect(sent).not.toHaveProperty(key);
 		expect(await sharp(Buffer.from(await result.arrayBuffer())).metadata()).toMatchObject({ format: 'webp', width: 1024, height: 1024 });
 	});
 	it('rejects incomplete drafts before calling the provider', async () => {

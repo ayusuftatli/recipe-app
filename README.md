@@ -142,8 +142,9 @@ is a point-in-time copy and receives no further writes.
 4. For the assistant, set `OPENROUTER_API_KEY` and `LLM_MODEL` (an
    OpenRouter model id that supports JSON-schema output and image input).
    Recipe photo generation uses the same key and defaults to `openai/gpt-image-2.5-flare`
-   (optional `IMAGE_MODEL` override), square medium-quality WebP images. In the
-   recipe editor, generate or regenerate a photo and preview it before saving.
+   (optional `IMAGE_MODEL` override). Recipes containing rice grains automatically
+   use `google/gemini-nano-banana-3` instead. Both produce square 1024 × 1024 WebP
+   images. In the recipe editor, generate or regenerate a photo and preview it before saving.
    The token count and cost of each request are written to the server log.
 5. For nutrition, set `FDC_API_KEY` (free, from
    <https://fdc.nal.usda.gov/api-key-signup>). Without it only Open Food

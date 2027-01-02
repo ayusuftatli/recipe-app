@@ -4,6 +4,17 @@ import type { RecipeDraft } from '$lib/schema';
 import { MAX_UPLOAD_BYTES } from './photos';
 
 export const IMAGE_MODEL = 'openai/gpt-image-2.5-flare';
+export const RICE_IMAGE_MODEL = 'google/gemini-nano-banana-3';
+
+/** Route dishes with visible rice grains, rather than rice-derived seasonings or noodles. */
+export function hasRice(recipe: RecipeDraft): boolean {
+	return recipe.ingredients.some(({ name }) => {
+		const ingredient = name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
+		if (/\b(?:cauliflower|broccoli|konjac)\s+rice\b|\b(?:rice|reis|pirinc)[\s-]+(?:flour|starch|vinegar|oil|milk|paper|noodles?|syrup|bran|crackers?|cakes?|wine|mehl|essig|ol|milch|nudeln|un[u]?|sirkesi)\b/.test(ingredient)) return false;
+		return /\b(?:rice|basmati|arborio|carnaroli|[a-z]*reis|pirinc|pilav|baldo|arroz|riz|riso)\b/.test(ingredient);
+	});
+}
+
 export class RecipeImageError extends Error {}
 
 /** Only culinary information is sent to the image provider, not personal notes or source URLs. */
@@ -20,19 +31,21 @@ export async function generateRecipeImage(recipe: RecipeDraft, request: typeof f
 	const key = env.OPENROUTER_API_KEY;
 	if (!key) throw new RecipeImageError('Image generation is not configured. Set OPENROUTER_API_KEY on the server.');
 	const base = (env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, '');
+	const rice = hasRice(recipe);
+	const model = rice ? RICE_IMAGE_MODEL : env.IMAGE_MODEL || IMAGE_MODEL;
 	let response: Response;
 	try {
 		response = await request(`${base}/images`, {
 			method: 'POST',
 			headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'x-title': 'Stirby' },
 			body: JSON.stringify({
-				model: env.IMAGE_MODEL || IMAGE_MODEL,
+				model,
 				prompt: recipeImagePrompt(recipe),
 				aspect_ratio: '1:1',
-				quality: 'medium',
-				background: 'auto',
-				output_format: 'webp',
-				output_compression: 85,
+				// Gemini uses resolution tiers and does not need GPT-specific output controls.
+				...(rice ? { resolution: '1K' } : {
+					quality: 'medium', background: 'auto', output_format: 'webp', output_compression: 85
+				}),
 				response_format: 'b64_json',
 				n: 1
 			}),
