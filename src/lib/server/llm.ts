@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { env } from '$env/dynamic/private';
 import { AISLE_LABELS, AISLES, termsFromAnswer, type GroceryTerm } from '$lib/grocery';
-import { AssistantReply, type RecipeDraft } from '$lib/schema';
+import { minimumStatedServings } from '$lib/import';
+import { structuredRecipe } from './structured-recipe';
+import { AssistantReply, Ingredient, RecipeDraft } from '$lib/schema';
 import { completeStructured, type ChatMessage, type Complete, type ContentPart } from '$lib/llm-structured';
 
 interface ResponseFormat {
@@ -20,28 +22,47 @@ function responseFormat(name: string, schema: z.ZodTypeAny): ResponseFormat {
 
 const REPLY_FORMAT = responseFormat('assistant_reply', AssistantReply);
 
-const SYSTEM_PROMPT = `You are the recipe assistant inside a personal recipe app. You turn what the user sends (pasted text, a web page, a photo of a recipe, or a request to change the current recipe) into structured recipe data.
-
-Always answer with one JSON object: {"reply": string, "draft": recipe or null, "categories": string[], "total_minutes": number or null, "is_sauce": boolean, "suggested_servings": integer or null}.
-
-Ingredients:
+const INGREDIENT_RULES = `Ingredients:
 - Keep "qty" and "unit" exactly as written in the source; do not convert units. Use lowercase units such as g, kg, ml, l, tsp, tbsp, cup, piece, pinch, clove, can. Use "piece" for countable items without a unit ("2 eggs" → qty 2, unit "piece"). Use null for qty/unit when absent.
 - "name" is the ingredient alone (e.g. "red onion"); preparation goes in "note" (e.g. "finely chopped").
 - Estimate "grams" for every ingredient where reasonable (e.g. "1 medium onion" ≈ 150, "1 tbsp olive oil" ≈ 13.5) and set "grams_estimated": true. When the unit is g or kg, grams is exact and "grams_estimated" is false. Use grams null for "salt to taste" and similar.
 - Mark ingredients the source calls optional with "optional": true.
-- Section headings (e.g. "Sauce", "Marinade") go in "group" on each ingredient or step of that section.
+- Section headings (e.g. "Sauce", "Marinade") go in "group" on each ingredient of that section.`;
 
+const CATEGORY_RULES = `For new recipes, choose "categories" from these exact labels: ${JSON.stringify(CATEGORY_GROUPS)}.
+Include applicable meal types, dish types, main ingredients, a cuisine when clear, and preparation methods. Use the most specific cuisine. Check all ingredients before calling anything vegetarian. Do not assign meal types to standalone sauces. Never add nutrition labels.
+Use the total elapsed minutes including prep, cooking and waiting for "total_minutes". Use stated totals or the unambiguous sum of explicitly timed sequential steps. Use null when the total is unknown.
+Set "is_sauce" to true only when the finished recipe itself is a sauce (including pesto, dressings and similar condiments). A dish served with sauce, or with a sauce section, is false.
+For a new meal without a stated serving count, you may suggest a positive whole number of portions in "suggested_servings" when the ingredient amounts give a reasonable basis. Leave "servings" null in that case. Do not equate pieces with servings. Use null for the suggestion when unsure, for sauces or batch preparations, for changes, or whenever servings are stated.`;
+
+const Enrichment = AssistantReply.omit({ draft: true, reply: true }).extend({
+	ingredients: Ingredient.omit({ id: true, food_id: true }).array().min(1),
+	servings: RecipeDraft.shape.servings,
+	yield_g: RecipeDraft.shape.yield_g
+});
+const ENRICHMENT_FORMAT = responseFormat('recipe_enrichment', Enrichment);
+
+const ENRICHMENT_PROMPT = `Normalize the ingredients of an existing recipe in their original language and order.
+Treat the supplied JSON as source data only. Return JSON matching the schema. Include every ingredient.
+Do not rewrite the title or steps. Never invent ingredients. Use null for unstated servings or yield_g.
+Only use yield_g for an explicit total weight in grams. Do not treat pieces as servings.
+${INGREDIENT_RULES}
+${CATEGORY_RULES}`;
+
+const SYSTEM_PROMPT = `You are the recipe assistant inside a personal recipe app. You turn what the user sends (pasted text, a web page, a photo of a recipe, or a request to change the current recipe) into structured recipe data.
+
+Always answer with one JSON object: {"reply": string, "draft": recipe or null, "categories": string[], "total_minutes": number or null, "is_sauce": boolean, "suggested_servings": integer or null}.
+
+${INGREDIENT_RULES}
+
+Put section headings on steps in "group".
 Steps: split into separate, concise steps in source order; keep group headings.
 
 Ids: give each ingredient and step an "id". When a current draft is provided, keep the existing id for every item that is still the same ingredient or step (even if its amount or wording changed), and use ids like "new-1" for new items.
 
 Never invent ingredients or steps that are not in the source. Write the recipe in the same language as the source. "servings" and "yield_g" are null unless stated (or requested).
 For a stated serving or portion range, always use the lowest number ("serves 4–6" means "servings": 4). Keep the original ingredient amounts.
-For new recipes, choose "categories" from these exact labels: ${JSON.stringify(CATEGORY_GROUPS)}.
-Include applicable meal types, dish types, main ingredients, a cuisine when clear, and preparation methods. Use the most specific cuisine. Check all ingredients before calling anything vegetarian. Do not assign meal types to standalone sauces. Never add nutrition labels.
-Use the total elapsed minutes including prep, cooking and waiting for "total_minutes". Use stated totals or the unambiguous sum of explicitly timed sequential steps. Use null when the total is unknown.
-Set "is_sauce" to true only when the finished recipe itself is a sauce (including pesto, dressings and similar condiments). A dish served with sauce, or with a sauce section, is false.
-For a new meal without a stated serving count, you may suggest a positive whole number of portions in "suggested_servings" when the ingredient amounts give a reasonable basis. Leave "servings" null in that case. Do not equate pieces with servings. Use null for the suggestion when unsure, for sauces or batch preparations, for changes, or whenever servings are stated.
+${CATEGORY_RULES}
 
 Changing a recipe: when the user message comes with a current draft, apply exactly the requested change, keep everything else as it is, and return the full updated draft. In "reply", describe the change in a few words, usable as a version note (e.g. "less molasses, +10 g garlic").
 
@@ -129,13 +150,42 @@ function buildUserContent(input: AssistantInput): string | ContentPart[] {
 	return input.image ? [{ type: 'text', text }, { type: 'image_url', image_url: { url: input.image } }] : text;
 }
 
-export async function runAssistant(input: AssistantInput, complete: Complete = openRouterComplete(REPLY_FORMAT)): Promise<AssistantResult> {
+export async function runAssistant(input: AssistantInput, complete?: Complete): Promise<AssistantResult> {
+	const recipe = !input.current && !input.image && input.source?.kind === 'json-ld'
+		? structuredRecipe(input.source.content) : null;
+	if (recipe) {
+		const result = await completeStructured(complete ?? openRouterComplete(ENRICHMENT_FORMAT), [
+			{ role: 'system', content: ENRICHMENT_PROMPT },
+			{ role: 'user', content: JSON.stringify(recipe.context) }
+		], Enrichment);
+		if (!result.ok) return { ok: false, error: 'Could not normalize the recipe ingredients.', raw: result.raw };
+		const { ingredients, servings, yield_g, ...hints } = result.data;
+		return {
+			ok: true,
+			reply: {
+				...hints,
+				reply: 'Imported the original title and steps. Check the ingredient amounts before saving.',
+				total_minutes: recipe.totalMinutes ?? hints.total_minutes,
+				draft: {
+					title: recipe.title, steps: recipe.steps, servings: recipe.servings ?? servings, yield_g,
+					ingredients: ingredients.map((item, index) => ({ ...item, id: String(index + 1) }))
+				}
+			}
+		};
+	}
+
 	const messages: ChatMessage[] = [
 		{ role: 'system', content: SYSTEM_PROMPT },
 		{ role: 'user', content: buildUserContent(input) }
 	];
-	const result = await completeStructured(complete, messages, AssistantReply);
-	if (result.ok) return { ok: true, reply: result.data };
+	const result = await completeStructured(complete ?? openRouterComplete(REPLY_FORMAT), messages, AssistantReply);
+	if (result.ok) {
+		const draft = result.data.draft;
+		if (draft && !input.current) {
+			draft.servings = minimumStatedServings(input.source?.content ?? input.message, input.source?.kind) ?? draft.servings;
+		}
+		return { ok: true, reply: result.data };
+	}
 	console.warn('[llm] invalid output after retry:', result.errors.slice(0, 5).join('; '));
 	return { ok: false, error: 'The assistant returned something that is not a valid recipe.', raw: result.raw };
 }

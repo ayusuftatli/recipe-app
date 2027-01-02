@@ -41,6 +41,13 @@ per-serving values. Partial values remain marked, and missing values cannot
 satisfy a bound. Clear filters keeps the search. Existing `?tag=` links retain
 their original all-tags and sauce rules, including old calorie bands.
 
+For both pasted links and Firefox clips, complete Recipe JSON-LD supplies the
+title, ordered instructions, section headings, clear serving counts and
+durations directly. The assistant normalizes ingredients, estimates weights,
+categorizes the recipe and interprets ambiguous fields. If the title, ingredient
+list or instructions are missing or unreadable, the full assistant handles
+the source. Both paths use the existing photo and source link handling.
+
 Imports apply categories and total minutes when available. Change them in
 Edit Recipe. Suggested servings still require confirmation. Legacy time
 categories qualify only when their upper bound fits the time limit.
